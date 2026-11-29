@@ -792,3 +792,25 @@ I sent a realistic mix of traffic (orders with phone numbers, a scheduled order,
 3. **Query strings in framework logs.** The framework logs the full URL, query string included, at Information. This is why `Microsoft.AspNetCore` is set to Warning (exercise 2).
 
 Not found, and why: the phone number, the admin key and the bearer token were never logged. `RequestTimingMiddleware` writes the path only (never the query string), and the correlation id accepts only a short, safe value from the caller.
+
+## Day 60, exercise 6: XML documentation
+
+Two lines in the `.csproj` turn ordinary C# comments into the descriptions on the Swagger page:
+
+```xml
+<GenerateDocumentationFile>true</GenerateDocumentationFile>
+<NoWarn>$(NoWarn);1591</NoWarn>
+```
+
+`NoWarn 1591` is not optional. With only `GenerateDocumentationFile`, the compiler warns about 204 public members that have no comment. With it suppressed, the build has 0 warnings and any real mistake in a comment still shows up.
+
+The four order endpoints have a summary, a parameter description and a `<response>` tag for every status code. Where one status can mean several things, the description names every `code` from the error catalogue, so a client can switch on `code` and never needs to ask what a 409 means. From the live specification:
+
+- **POST /api/v1/orders, 409:** The order conflicts with the current state. `RESTAURANT_CLOSED`: the restaurant is not open now.
+- **POST /api/v1/orders, 422:** The request is well formed but breaks a business rule. `ITEM_NOT_ON_MENU`: the item belongs to another restaurant. `AMOUNT_INVALID`: the total is below the 150 ETB minimum order.
+
+`CreateOrderDto` has a description and a realistic Addis Ababa example on every property. The examples agree with each other (`isScheduled` is true when a delivery time is given), because Swagger builds the "Try it out" body from them and a contradictory example would be rejected by the API's own cross-field rule. The body below was built from the examples in `swagger.json`:
+
+```json
+{"restaurantId":1,"menuItemId":1,"quantity":2,"phone":"0911001234","isScheduled":true,"scheduledFor":"2030-01-01T10:00:00Z"}
+```
