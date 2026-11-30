@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 61): authentication
+# AddisEats.Api (Day 62): authentication and authorization
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -23,12 +23,14 @@ Seeded logins (development only, password `Passw0rd!`):
 - [Day 58: validation and error handling](AddisEats.Api/docs/day58-validation-and-errors.md)
 - [Day 59: middleware and the request pipeline](AddisEats.Api/docs/day59-middleware.md)
 - [Day 60: logging and API documentation](AddisEats.Api/docs/day60-logging-and-documentation.md)
+- [Day 61: authentication (JWT)](AddisEats.Api/docs/day61-authentication.md)
 
 ## What changed since Day 60
 - **Day 61, authentication.** New `auth` endpoints (register, login, refresh, logout). Passwords are hashed with `PasswordHasher`. Access token: JWT, 15 minutes. Refresh token: opaque, 14 days, rotated on every use. All four token validations are on. The signing key is temporary until Day 63.
-- The order endpoints now require a token and document 401. Menus and restaurants are still open; roles and ownership arrive on Day 62.
-- **Swagger and `docs/openapi.json`** were regenerated and now include the auth endpoints.
+- **Day 62, authorization.** Every endpoint needs a token unless it is marked `[AllowAnonymous]` (FallbackPolicy). Roles on orders and menu creation, the `VerifiedRestaurant` policy (role + claim), and resource-based checks so a customer or restaurant can only touch its own orders. The permission matrix is at the end of this file.
+- **Swagger and `docs/openapi.json`** were regenerated and now include the auth endpoints and the 401 and 403 responses.
 - The Day 60 exercise notes moved to [docs/day60-logging-and-documentation.md](AddisEats.Api/docs/day60-logging-and-documentation.md). They describe the API before authentication existed.
+- The Day 61 notes (token design, refresh rules) moved to [docs/day61-authentication.md](AddisEats.Api/docs/day61-authentication.md).
 
 ## Route table
 
@@ -46,11 +48,11 @@ All paths are versioned under `/api/v1`. The failure column lists every status a
 | 3 | GET | `/api/v1/restaurants/{id}/menu` | Anyone | 200 | 400, 404, 500 |
 | 4 | GET | `/api/v1/menu-items` | Anyone | 200 | 400, 500 |
 | 5 | GET | `/api/v1/menu-items/{id}` | Anyone | 200 | 400, 404, 500 |
-| 6 | POST | `/api/v1/menu-items` | Anyone (protected on Day 62) | 201 | 400, 415, 500 |
-| 7 | POST | `/api/v1/orders` | Any valid token | 201 | 400, 401, 404, 409, 415, 422, 500 |
-| 8 | GET | `/api/v1/orders/{id}` | Any valid token | 200 | 400, 401, 404, 500 |
-| 9 | PATCH | `/api/v1/orders/{id}/status` | Any valid token | 200 | 400, 401, 404, 409, 415, 500 |
-| 10 | DELETE | `/api/v1/orders/{id}` | Any valid token | 204 | 400, 401, 404, 409, 500 |
+| 6 | POST | `/api/v1/menu-items` | Verified restaurant, own restaurant only | 201 | 400, 401, 403, 415, 500 |
+| 7 | POST | `/api/v1/orders` | Customer | 201 | 400, 401, 403, 404, 409, 415, 422, 500 |
+| 8 | GET | `/api/v1/orders/{id}` | The customer who owns it, or its restaurant | 200 | 400, 401, 403, 404, 500 |
+| 9 | PATCH | `/api/v1/orders/{id}/status` | Its restaurant | 200 | 400, 401, 403, 404, 409, 415, 500 |
+| 10 | DELETE | `/api/v1/orders/{id}` | The customer who owns it, or its restaurant | 204 | 400, 401, 403, 404, 409, 500 |
 | 11 | GET | `/admin/stats` | API key (`X-Api-Key`) | 200 | 401 |
 | 12 | POST | `/api/v1/auth/register` | Anyone | 201 | 400, 409, 415, 500 |
 | 13 | POST | `/api/v1/auth/login` | Anyone | 200 | 400, 401, 415, 500 |
@@ -63,6 +65,7 @@ All paths are versioned under `/api/v1`. The failure column lists every status a
 - **204** it worked and there is nothing to say: no body at all (cancelling an order).
 - **400** the request could not be understood (malformed body, bad type, bad paging, unknown parameter).
 - **401** no valid token (missing, expired, bad signature, wrong issuer or audience), or a wrong login or refresh token. The client refreshes the token or logs in again.
+- **403** a valid token that is not allowed to do this (wrong role, or someone else's order or restaurant). The client shows a message and does not retry.
 - **404** that resource does not exist.
 - **409** the request is fine but clashes with the current state (closed restaurant, a move the order cannot make).
 - **422** the request is well formed but breaks a business rule (a quantity of 0, an item that is not on that restaurant's menu).
@@ -150,10 +153,12 @@ Every error body is a ProblemDetails (RFC 7807) with an extra `code` field:
 
 Validation errors add an `errors` object that lists every bad field at once, so a frontend can attach each message to a form field. Every error carries a `traceId`. No error body ever contains a stack trace or an exception message.
 
-### 401 (Day 61)
+### 401 and 403 (Days 61 and 62)
 - A **401 from the bearer middleware** (no token, expired, bad signature, wrong issuer or audience) has an empty body. The client refreshes its token or logs in again.
 - A **401 from login or refresh** is a ProblemDetails: "Invalid credentials or token." It never says whether the phone number exists.
 - A **409 from register** means the phone number is already registered.
+- A **403** means the token is valid but not allowed: a wrong role, an unverified restaurant, or someone else's order. Permission failures always use `Forbid()`, never 401, so a client never loops refreshing a token.
+- A missing order is a 404 before any ownership check, so a stranger can tell an order id does not exist but cannot read an order that does.
 - These responses do not carry a catalogue `code` yet.
 ### 400 or 422
 400 means the request could not be parsed or is malformed. 422 means it parsed cleanly but breaks a business rule. This rule holds on every endpoint.
@@ -215,9 +220,43 @@ Six rules, decided once and applied by every service.
 | An unhandled exception | Error | From the exception middleware |
 | A delivery fee was computed | Debug | Detail for development only |
 
-## Day 61: authentication (JWT)
-- `POST /api/v1/auth/register | login | refresh | logout`. Access token: JWT, 15 minutes (sub, jti, name, role). Refresh token: opaque random string, 14 days, stored with expiry, revocation and ReplacedBy, rotated on every use; presenting a revoked one revokes the whole chain.
-- All four token validations are on, ClockSkew 30 seconds. Order endpoints require a token (401 documented).
-- **The signing key in appsettings.json is temporary until Day 63.**
-- Dev seed logins, password `Passw0rd!`: 0911000001 and 0911000002 (customers), 0911100001 (restaurant 1, verified), 0911100003 (restaurant 3, not verified), 0911200001 (courier).
-- Not done yet: revoking all refresh tokens on password change (there is no change-password endpoint).
+## Day 62: authorization and the permission matrix
+
+Auth endpoints (register, login, refresh, logout) and all GET browse endpoints are anonymous on purpose. Everything else needs a token (FallbackPolicy). 401 = no valid token, 403 = valid token, not allowed. A missing order is a 404 before any ownership check.
+
+| Operation | Anonymous | Customer | Restaurant | Courier |
+|---|---|---|---|---|
+| Browse restaurants and menu items | Yes | Yes | Yes | Yes |
+| Place an order | No | Yes | No | No |
+| Read an order | No | Own only | Own restaurant | No (no assignment field yet) |
+| Cancel an order | No | Own only | Own restaurant | No |
+| Update order status | No | No | Own restaurant | No (no assignment field yet) |
+| Create a menu item | No | No | Own restaurant, verified only | No |
+| /admin/stats | API key | API key | API key | API key |
+
+Enforced by: `[Authorize(Roles)]`, the `VerifiedRestaurant` policy (role + `verified` claim), resource handlers `OrderCustomerHandler` and `OrderRestaurantHandler` (via `[OrderAccess]`), and `[OwnsRestaurant]` on menu creation.
+Courier "assigned only" cells are No until orders have a courier assignment (Module 5).
+
+## Postman (Day 62)
+
+`AddisEats.Api/docs/openapi.json` was regenerated for Day 62 and imported into a new collection. The import carries no security information, so the collection is set up by hand:
+
+1. Collection variables: `baseUrl`, `accessToken`, `refreshToken`.
+2. Collection authorization: Bearer token `{{accessToken}}`, inherited by every request. The four `auth` requests are set to No Auth.
+3. `login` and `refresh` have a post-response script that stores both tokens in the collection variables.
+
+The exported collection is `AddisEats.Api/docs/addiseats.postman_collection.json` (it contains no tokens).
+
+| Request, as this user | Status |
+|---|---|
+| Almaz reads order 1 | 200 |
+| No token | 401 |
+| Dawit reads order 1 | 403 |
+| Restaurant 1 reads order 1 | 200 |
+| Restaurant 1 reads order 2 | 403 |
+| Courier creates a menu item | 403 |
+| Refresh, then replay the old refresh token | 200, then 401 |
+| Logout | 204 |
+
+![Swagger, grouped by tag, with the Auth group](AddisEats.Api/docs/swagger-day62.png)
+![The Postman collection with a 403 response](AddisEats.Api/docs/postman-day62.png)

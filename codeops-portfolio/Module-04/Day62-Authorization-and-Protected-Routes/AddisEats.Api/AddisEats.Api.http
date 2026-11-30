@@ -67,6 +67,7 @@ Content-Type: application/json
 
 ### 7 three decimal places: 400 errors.priceEtb
 POST {{host}}/api/v1/menu-items
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -77,6 +78,7 @@ Content-Type: application/json
 
 ### 8 a price of zero: 400 errors.priceEtb
 POST {{host}}/api/v1/menu-items
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -87,6 +89,7 @@ Content-Type: application/json
 
 ### 9 a blank name: 400 errors.name
 POST {{host}}/api/v1/menu-items
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -97,7 +100,7 @@ Content-Type: application/json
 
 ### 10 a status that does not exist: 400 errors.status
 PATCH {{host}}/api/v1/orders/2/status
-Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Flying" }
@@ -137,14 +140,14 @@ Content-Type: application/json
 
 ### 18 a move the order cannot make (order 1 is Delivered): 409 ORDER_STATUS_CONFLICT
 PATCH {{host}}/api/v1/orders/1/status
-Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Preparing" }
 
 ### 19 PATCH does not cancel: 409 ORDER_STATUS_CONFLICT
 PATCH {{host}}/api/v1/orders/2/status
-Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Cancelled" }
@@ -212,7 +215,7 @@ Content-Type: application/json
 
 ### 26 move an order forward: 200
 PATCH {{host}}/api/v1/orders/2/status
-Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "OnTheWay" }
@@ -223,6 +226,7 @@ Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### 28 create a menu item: 201
 POST {{host}}/api/v1/menu-items
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -260,7 +264,7 @@ X-Api-Key: {{adminKey}}
 ### 35 a slow request (Development only): the timing middleware logs a Warning
 GET {{host}}/api/v1/debug/slow?ms=1500
 
-### ===== Day 61: authentication =====
+### ===== Day 61 and 62: auth and permissions =====
 @authBase = http://localhost:5217
 
 # @name loginAlmaz
@@ -269,12 +273,56 @@ Content-Type: application/json
 
 { "phone": "0911000001", "password": "Passw0rd!" }
 
-### authorised: a valid token -> 200
+###
+# @name loginDawit
+POST {{authBase}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "phone": "0911000002", "password": "Passw0rd!" }
+
+###
+# @name loginRestaurant1
+POST {{authBase}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "phone": "0911100001", "password": "Passw0rd!" }
+
+###
+# @name loginCourier
+POST {{authBase}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "phone": "0911200001", "password": "Passw0rd!" }
+
+### authorised: Almaz reads her own order 1 -> 200
 GET {{authBase}}/api/v1/orders/1
 Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### unauthorised: no token -> 401
 GET {{authBase}}/api/v1/orders/1
+
+### cross-account: Dawit reads Almaz's order 1 -> 403
+GET {{authBase}}/api/v1/orders/1
+Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
+
+### restaurant 1 reads its own order 1 -> 200
+GET {{authBase}}/api/v1/orders/1
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+
+### cross-account: restaurant 1 reads order 2 (restaurant 3) -> 403
+GET {{authBase}}/api/v1/orders/2
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+
+### cross-account: Dawit cancels Almaz's order 1 -> 403
+DELETE {{authBase}}/api/v1/orders/1
+Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
+
+### courier creates a menu item -> 403
+POST {{authBase}}/api/v1/menu-items
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "name": "Test dish", "category": "Mains", "priceEtb": 100.00 }
 
 ### refresh (old token dies, new pair returned)
 # @name refreshAlmaz
