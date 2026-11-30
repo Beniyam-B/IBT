@@ -15,20 +15,25 @@ Then open `/swagger`, or use `AddisEats.Api/AddisEats.Api.http`.
 
 ## Route table
 
-All paths are versioned under `/api/v1`. The failure column lists every status an endpoint can return; the error codes are in the catalogue below. 401 and 403 are added with authentication on Day 63, and 500 is only for genuine server faults.
+All paths are versioned under `/api/v1`. The failure column lists every status an endpoint can return, and every one is also documented in Swagger with its body type (`docs/openapi.json`). The error codes are in the catalogue below.
+
+- **400** appears on every controller action, because an unknown query parameter is rejected everywhere.
+- **500** appears on every controller action, because the exception middleware can answer any of them.
+- **415** appears on the three actions that read a JSON body.
+- The `/admin` route is a middleware branch, not a controller, so it is in this table and not in Swagger. Authentication arrives on Day 61.
 
 | # | Method | Path | Purpose | Success | Failure |
 |---|--------|------|---------|---------|---------|
-| 1 | GET | `/api/v1/restaurants` | List restaurants, filtered and paged | 200 | 400 |
-| 2 | GET | `/api/v1/restaurants/{id}` | Read one restaurant | 200 | 404 |
-| 3 | GET | `/api/v1/restaurants/{id}/menu` | That restaurant's menu, paged | 200 | 400, 404 |
-| 4 | GET | `/api/v1/menu-items` | The whole menu, filtered and paged | 200 | 400 |
-| 5 | GET | `/api/v1/menu-items/{id}` | Read one menu item | 200 | 404 |
-| 6 | POST | `/api/v1/menu-items` | Create a menu item | 201 | 400 |
-| 7 | POST | `/api/v1/orders` | Place an order | 201 | 400, 404, 409, 422 |
-| 8 | GET | `/api/v1/orders/{id}` | Read one order | 200 | 404 |
-| 9 | PATCH | `/api/v1/orders/{id}/status` | Move an order forward | 200 | 400, 404, 409 |
-| 10 | DELETE | `/api/v1/orders/{id}` | Cancel an order | 204 | 404, 409 |
+| 1 | GET | `/api/v1/restaurants` | List restaurants, filtered and paged | 200 | 400, 500 |
+| 2 | GET | `/api/v1/restaurants/{id}` | Read one restaurant | 200 | 400, 404, 500 |
+| 3 | GET | `/api/v1/restaurants/{id}/menu` | That restaurant's menu, paged | 200 | 400, 404, 500 |
+| 4 | GET | `/api/v1/menu-items` | The whole menu, filtered and paged | 200 | 400, 500 |
+| 5 | GET | `/api/v1/menu-items/{id}` | Read one menu item | 200 | 400, 404, 500 |
+| 6 | POST | `/api/v1/menu-items` | Create a menu item | 201 | 400, 415, 500 |
+| 7 | POST | `/api/v1/orders` | Place an order | 201 | 400, 404, 409, 415, 422, 500 |
+| 8 | GET | `/api/v1/orders/{id}` | Read one order | 200 | 400, 404, 500 |
+| 9 | PATCH | `/api/v1/orders/{id}/status` | Move an order forward | 200 | 400, 404, 409, 415, 500 |
+| 10 | DELETE | `/api/v1/orders/{id}` | Cancel an order | 204 | 400, 404, 409, 500 |
 | 11 | GET | `/admin/stats` | Counts of everything (needs the `X-Api-Key` header) | 200 | 401 |
 
 ## Status code rules
@@ -396,4 +401,30 @@ Each of the ten requests was sent as imported (only a path value filled in, and 
 | `DELETE /orders/{id}` | 204 | 204 | as expected |
 
 **What it taught:** the two failures have one cause. An importer builds sample values from the examples in the specification, and where there is none it invents one that breaks the API's own rules. The fix is an example on every DTO property (done in the capstone), not a change to the API.
+
+## Day 60, capstone: the documentation standard
+
+What a reviewer opens, in order, and where each item lives in this repository:
+
+| Artifact | What it contains | Where |
+|---|---|---|
+| README | What the API is, how to run it, the route table, the error catalogue, the logging policy | this file |
+| Swagger page | Every endpoint tagged and grouped (Restaurants, Menu items, Orders), a header describing the API, a summary for each endpoint | `/swagger` |
+| Every action | `ProducesResponseType` for every status code it can return, with the right body type | exercise 5 |
+| Every DTO | A summary and a realistic Addis Ababa example on each property, including the request bodies, the responses and the query object | `DTOs/` |
+| `docs/openapi.json` | Committed, current, and imported into Postman with no edits | `AddisEats.Api/docs/openapi.json` |
+| Logs | One line per request with a correlation id, and no personal data (audited in exercise 4) | the logging policy above |
+
+**Three rough edges found in the API's own responses and fixed:**
+
+1. The unknown-parameter message listed C# property names (`Area, Limit`). It now lists what callers type (`area, limit`).
+2. A 400 for an unknown body field quoted an internal type name. It now names only the field the caller sent.
+3. The 415 body written by the framework had none of our `code` or correlation id. It now has `UNSUPPORTED_MEDIA_TYPE` and the same `traceId` as every other error.
+
+**The Postman import, before and after the examples were added.** Two imported requests failed the first time because their request DTOs had no examples, so Postman invented values that broke the API's own rules (exercise 8). After the fix, the schema carries an example on every property:
+
+| Request, sent exactly as imported | Before | After |
+|---|---|---|
+| `POST /menu-items` | 400 (a random price with too many decimals) | 200 Properly works |
+| `PATCH /orders/{id}/status` | 409 (a random status, Delivered) | 200 Properly works |
 
