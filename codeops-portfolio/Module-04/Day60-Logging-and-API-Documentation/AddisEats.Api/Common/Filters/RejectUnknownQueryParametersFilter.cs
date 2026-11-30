@@ -57,7 +57,7 @@ public class RejectUnknownQueryParametersFilter : IActionFilter
             {
                 foreach (var property in type.GetProperties())
                 {
-                    names.Add(property.Name);
+                    names.Add(char.ToLowerInvariant(property.Name[0]) + property.Name[1..]);
                 }
             }
         }
@@ -69,5 +69,6 @@ public class RejectUnknownQueryParametersFilter : IActionFilter
         type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
         || type == typeof(DateTime) || type == typeof(Guid);
 }
+
 
 

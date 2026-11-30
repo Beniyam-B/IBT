@@ -20,6 +20,7 @@ builder.Services.AddControllers(options =>
     {
         options.Filters.Add<RejectUnknownQueryParametersFilter>();   // first: a rejected request never reaches the audit
         options.Filters.Add<AuditActionFilter>();
+        options.Filters.Add<ProblemShapeFilter>();   // framework-written errors get our code and trace id
     })
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -31,7 +32,9 @@ builder.Services.AddControllers(options =>
                 .ToDictionary(
                     entry => entry.Key,
                     entry => entry.Value!.Errors
-                        .Select(e => !string.IsNullOrWhiteSpace(e.ErrorMessage)
+                        .Select(e => entry.Key.StartsWith("$")
+                            ? "This field is not accepted, or its value has the wrong type."
+                            : !string.IsNullOrWhiteSpace(e.ErrorMessage)
                             ? e.ErrorMessage
                             : e.Exception is JsonException
                                 ? "The request body is malformed, has a value of the wrong type, or has a field this endpoint does not accept."
@@ -78,6 +81,7 @@ builder.Services.AddSwaggerGen(o =>
     // The XML comments in the code become the descriptions on the Swagger page.
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
     o.IncludeXmlComments(xml);
+    o.UseInlineDefinitionsForEnums();
 });
 
 builder.Services.Configure<MenuOptions>(builder.Configuration.GetSection(MenuOptions.SectionName));
@@ -159,6 +163,9 @@ app.UseRouting();              // decides which endpoint matches, without runnin
 app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
 
 app.Run();
+
+
+
 
 
 
