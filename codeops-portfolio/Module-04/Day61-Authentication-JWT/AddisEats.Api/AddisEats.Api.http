@@ -1,20 +1,23 @@
-﻿@host = http://localhost:5217
+@host = http://localhost:5217
 
 ### ---------- LAYER 1: route constraint ----------
 
 ### 1 not a number: 404, no route matches
 GET {{host}}/api/v1/orders/abc
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### ---------- LAYER 2 and 3: binding and annotations ----------
 
 ### 2 a body that cannot be parsed: 400 VALIDATION_FAILED
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "restaurantId": "one" }
 
 ### 3 every bad field reported at once: 400 with errors on four fields
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -26,6 +29,7 @@ Content-Type: application/json
 
 ### 4 a phone that is not an Ethiopian mobile: 400 errors.phone
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -37,6 +41,7 @@ Content-Type: application/json
 
 ### 5 scheduled with no time (a rule across two fields): 400 errors.scheduledFor
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -49,6 +54,7 @@ Content-Type: application/json
 
 ### 6 a total sent by the client: 400, an unknown field is never accepted
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -91,6 +97,7 @@ Content-Type: application/json
 
 ### 10 a status that does not exist: 400 errors.status
 PATCH {{host}}/api/v1/orders/2/status
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Flying" }
@@ -114,9 +121,11 @@ GET {{host}}/api/v1/menu-items/9999
 
 ### 16 no such order: 404 ORDER_NOT_FOUND
 GET {{host}}/api/v1/orders/999
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### 17 a closed restaurant: 409 RESTAURANT_CLOSED
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -128,21 +137,25 @@ Content-Type: application/json
 
 ### 18 a move the order cannot make (order 1 is Delivered): 409 ORDER_STATUS_CONFLICT
 PATCH {{host}}/api/v1/orders/1/status
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Preparing" }
 
 ### 19 PATCH does not cancel: 409 ORDER_STATUS_CONFLICT
 PATCH {{host}}/api/v1/orders/2/status
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Cancelled" }
 
 ### 20 cancelling a delivered order: 409 ORDER_ALREADY_DELIVERED
 DELETE {{host}}/api/v1/orders/1
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### 21 the order total is below the 150 ETB minimum: 422 AMOUNT_INVALID
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -154,6 +167,7 @@ Content-Type: application/json
 
 ### 22 an item from another restaurant's menu: 422 ITEM_NOT_ON_MENU
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -172,6 +186,7 @@ GET {{host}}/api/v1/debug/throw
 
 ### 24 place an order: 201 and a Location header. The total is worked out by the server
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -183,6 +198,7 @@ Content-Type: application/json
 
 ### 25 a scheduled order: 201
 POST {{host}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -196,12 +212,14 @@ Content-Type: application/json
 
 ### 26 move an order forward: 200
 PATCH {{host}}/api/v1/orders/2/status
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "OnTheWay" }
 
 ### 27 cancel an order created above (use its id): 204 with no body
 DELETE {{host}}/api/v1/orders/3
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
 
 ### 28 create a menu item: 201
 POST {{host}}/api/v1/menu-items
@@ -241,3 +259,38 @@ X-Api-Key: {{adminKey}}
 
 ### 35 a slow request (Development only): the timing middleware logs a Warning
 GET {{host}}/api/v1/debug/slow?ms=1500
+
+### ===== Day 61: authentication =====
+@authBase = http://localhost:5217
+
+# @name loginAlmaz
+POST {{authBase}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "phone": "0911000001", "password": "Passw0rd!" }
+
+### authorised: a valid token -> 200
+GET {{authBase}}/api/v1/orders/1
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+
+### unauthorised: no token -> 401
+GET {{authBase}}/api/v1/orders/1
+
+### refresh (old token dies, new pair returned)
+# @name refreshAlmaz
+POST {{authBase}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{loginAlmaz.response.body.$.refreshToken}}" }
+
+### replay the OLD refresh token -> 401
+POST {{authBase}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{loginAlmaz.response.body.$.refreshToken}}" }
+
+### logout -> 204
+POST {{authBase}}/api/v1/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshAlmaz.response.body.$.refreshToken}}" }
