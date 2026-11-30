@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AddisEats.Api.Common;
@@ -56,6 +57,22 @@ builder.Services.AddRouting(options => options.LowercaseUrls = true);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
+    o.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Addis Eats API",
+        Version = "v1",
+        Description = """
+            Ordering and delivery for restaurants in Addis Ababa.
+
+            **Errors.** Every error body is an RFC 7807 `ProblemDetails` with a machine-readable `code` and a `traceId`. Switch on `code`, never on the message.
+
+            **Correlation.** Send an `X-Correlation-Id` header to follow one request through the logs. It comes back on every response.
+
+            **Money.** Every amount is in Ethiopian birr (ETB), a decimal with at most two places.
+
+            **Authentication.** Not yet: it arrives in a later release.
+            """
+    });
     // The XML comments in the code become the descriptions on the Swagger page.
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
     o.IncludeXmlComments(xml);
@@ -140,6 +157,7 @@ app.UseRouting();              // decides which endpoint matches, without runnin
 app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
 
 app.Run();
+
 
 
 

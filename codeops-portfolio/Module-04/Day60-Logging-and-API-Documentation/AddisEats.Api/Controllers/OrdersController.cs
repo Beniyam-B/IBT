@@ -9,6 +9,7 @@ namespace AddisEats.Api.Controllers;
 /// <summary>Placing, reading, progressing and cancelling delivery orders.</summary>
 [ApiController]
 [Route("api/v1/[controller]")]   // OrdersController -> api/v1/orders
+[Tags("Orders")]
 public class OrdersController : ApiControllerBase
 {
     private readonly IOrderService _orders;
@@ -143,3 +144,4 @@ public class OrdersController : ApiControllerBase
         return NoContent();   // 204: it worked and there is nothing to say
     }
 }
+

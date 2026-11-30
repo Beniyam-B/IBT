@@ -9,6 +9,7 @@ namespace AddisEats.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/[controller]")]   // RestaurantsController -> api/v1/restaurants
+[Tags("Restaurants")]
 public class RestaurantsController : ApiControllerBase
 {
     private const int MaxLimit = 50;
@@ -92,3 +93,4 @@ public class RestaurantsController : ApiControllerBase
         return Ok(new PagedResponse<MenuItemDto>(items, page, limit, all.Count));   // 200 even when empty
     }
 }
+

@@ -11,6 +11,7 @@ namespace AddisEats.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/menu-items")]   // a plural, hyphenated noun
+[Tags("Menu items")]
 public class MenuItemsController : ApiControllerBase
 {
     private const int MaxPageSize = 50;
@@ -87,3 +88,4 @@ public class MenuItemsController : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created.ToDto());
     }
 }
+
