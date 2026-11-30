@@ -1,0 +1,223 @@
+# AddisEats.Api (Day 61): authentication
+
+This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
+
+## Run it
+```
+cd AddisEats.Api
+dotnet watch run --launch-profile http
+```
+Then open `/swagger` to browse the API. Swagger's "Try it out" cannot send a bearer token, so to call protected endpoints use `AddisEats.Api/AddisEats.Api.http` (send the `login...` requests first) or the Postman collection in `AddisEats.Api/docs/`.
+
+Seeded logins (development only, password `Passw0rd!`):
+
+| Phone | Role | Notes |
+|---|---|---|
+| 0911000001 | Customer | Almaz, owns order 1 |
+| 0911000002 | Customer | Dawit, owns order 2 |
+| 0911100001 | Restaurant | owns restaurant 1, verified |
+| 0911100003 | Restaurant | owns restaurant 3, not verified |
+| 0911200001 | Courier | |
+
+## Older days
+- [Day 58: validation and error handling](AddisEats.Api/docs/day58-validation-and-errors.md)
+- [Day 59: middleware and the request pipeline](AddisEats.Api/docs/day59-middleware.md)
+- [Day 60: logging and API documentation](AddisEats.Api/docs/day60-logging-and-documentation.md)
+
+## What changed since Day 60
+- **Day 61, authentication.** New `auth` endpoints (register, login, refresh, logout). Passwords are hashed with `PasswordHasher`. Access token: JWT, 15 minutes. Refresh token: opaque, 14 days, rotated on every use. All four token validations are on. The signing key is temporary until Day 63.
+- The order endpoints now require a token and document 401. Menus and restaurants are still open; roles and ownership arrive on Day 62.
+- **Swagger and `docs/openapi.json`** were regenerated and now include the auth endpoints.
+- The Day 60 exercise notes moved to [docs/day60-logging-and-documentation.md](AddisEats.Api/docs/day60-logging-and-documentation.md). They describe the API before authentication existed.
+
+## Route table
+
+All paths are versioned under `/api/v1`. The failure column lists every status an endpoint can return, and every one is also documented in Swagger with its body type (`docs/openapi.json`). The error codes are in the catalogue below.
+
+- **400** appears on every controller action, because an unknown query parameter is rejected everywhere.
+- **500** appears on every controller action, because the exception middleware can answer any of them.
+- **415** appears on every action that reads a JSON body.
+- The `/admin` route is a middleware branch, not a controller, so it is in this table and not in Swagger. It uses an API key (Day 59), not a token.
+
+| # | Method | Path | Who | Success | Failure |
+|---|--------|------|-----|---------|---------|
+| 1 | GET | `/api/v1/restaurants` | Anyone | 200 | 400, 500 |
+| 2 | GET | `/api/v1/restaurants/{id}` | Anyone | 200 | 400, 404, 500 |
+| 3 | GET | `/api/v1/restaurants/{id}/menu` | Anyone | 200 | 400, 404, 500 |
+| 4 | GET | `/api/v1/menu-items` | Anyone | 200 | 400, 500 |
+| 5 | GET | `/api/v1/menu-items/{id}` | Anyone | 200 | 400, 404, 500 |
+| 6 | POST | `/api/v1/menu-items` | Anyone (protected on Day 62) | 201 | 400, 415, 500 |
+| 7 | POST | `/api/v1/orders` | Any valid token | 201 | 400, 401, 404, 409, 415, 422, 500 |
+| 8 | GET | `/api/v1/orders/{id}` | Any valid token | 200 | 400, 401, 404, 500 |
+| 9 | PATCH | `/api/v1/orders/{id}/status` | Any valid token | 200 | 400, 401, 404, 409, 415, 500 |
+| 10 | DELETE | `/api/v1/orders/{id}` | Any valid token | 204 | 400, 401, 404, 409, 500 |
+| 11 | GET | `/admin/stats` | API key (`X-Api-Key`) | 200 | 401 |
+| 12 | POST | `/api/v1/auth/register` | Anyone | 201 | 400, 409, 415, 500 |
+| 13 | POST | `/api/v1/auth/login` | Anyone | 200 | 400, 401, 415, 500 |
+| 14 | POST | `/api/v1/auth/refresh` | Anyone with a refresh token | 200 | 400, 401, 415, 500 |
+| 15 | POST | `/api/v1/auth/logout` | Anyone with a refresh token | 204 | 400, 415, 500 |
+
+## Status code rules
+- **200** a read succeeded, or an update returned the changed resource. An empty collection is still a 200 with an empty `data` array.
+- **201** a resource was created, always with a `Location` header (`CreatedAtAction`).
+- **204** it worked and there is nothing to say: no body at all (cancelling an order).
+- **400** the request could not be understood (malformed body, bad type, bad paging, unknown parameter).
+- **401** no valid token (missing, expired, bad signature, wrong issuer or audience), or a wrong login or refresh token. The client refreshes the token or logs in again.
+- **404** that resource does not exist.
+- **409** the request is fine but clashes with the current state (closed restaurant, a move the order cannot make).
+- **422** the request is well formed but breaks a business rule (a quantity of 0, an item that is not on that restaurant's menu).
+- **500** our code threw and nobody caught it. Never returned for input the caller got wrong.
+
+## Identifiers and filters
+
+An identifier selects one thing, so it belongs in the path. A filter changes which subset comes back, so it belongs in the query string.
+
+| Segment | Kind | Where it lives |
+|---|---|---|
+| `/api/v1` | version prefix | path |
+| `restaurants`, `menu-items`, `orders` | collection (plural noun) | path |
+| `{id}` | identifier | path, constrained with `:int` |
+| `menu` in `restaurants/{id}/menu` | sub-resource of a restaurant | path |
+| `status` in `orders/{id}/status` | sub-resource of an order | path |
+| `area`, `areas`, `maxFeeEtb`, `category`, `maxPrice` | filters | query string |
+| `page`, `limit` | paging controls | query string |
+
+What I changed:
+1. `/api/v1/menu` became `/api/v1/menu-items`, so the collection is a plural, hyphenated noun like the others.
+2. Nothing else needed moving: no identifier is passed in the query string, and no filter is in the path (`/restaurants?area=Bole`, not `/restaurants/bole`).
+3. The deepest path is two levels (`restaurants/{id}/menu`). Reaching one restaurant's items another way would use a filter on `/menu-items`, not a longer path.
+
+## Verbs in paths
+
+I scanned every route for create, get, update, list, fetch, do, cancel and lookup. The final route table has **no verb in any path**. Two operations tempted one, so here is each written three ways.
+
+**Cancelling an order**
+
+| Way | Route | Verdict |
+|---|---|---|
+| 1. Use the method that already exists | `DELETE /api/v1/orders/91` | chosen |
+| 2. Model the state as a sub-resource | `PATCH /api/v1/orders/91/status` with `{ "status": "Cancelled" }` | works, but gives two ways to cancel |
+| 3. Model the event as a resource | `POST /api/v1/orders/91/cancellations` | useful only if cancellations need a stored reason |
+
+Chosen: way 1. DELETE exists for this, it is idempotent (cancelling twice is not an error), and it gives the API its 204. `PATCH` moves an order forward only, so there is exactly one way to cancel.
+
+**Finding a restaurant by name** (the `lookup` routes from the Day 56 experiment, now removed)
+
+| Way | Route | Verdict |
+|---|---|---|
+| 1. A filter | `GET /api/v1/restaurants?name=yod` | chosen |
+| 2. An identifier | `GET /api/v1/restaurants/yod-abyssinia` | needs a unique slug |
+| 3. A named verb | `GET /api/v1/restaurants/search?q=yod` | last resort |
+
+Chosen: way 1. Finding is filtering a collection, and a filter in the query string keeps the path a noun.
+
+No named-verb route remains. Login, which resists this, is `POST /api/v1/auth/login` (Day 61). Logging in is an action, so it is a POST under an `auth` noun group, as are `register`, `refresh` and `logout`.
+
+## Error catalogue
+
+Every failure the API can produce is listed here once. The code is for machines (a frontend switches on `code`); the message is for people.
+
+| Code | Status | When | Message to the client |
+|---|---|---|---|
+| `VALIDATION_FAILED` | 400 | A field is missing or malformed, or the body cannot be parsed | Names the field and the rule |
+| `INVALID_PAGING` | 400 | `page` is below 1, or `limit` is outside 1 to 50 | page must be 1 or more, and limit must be between 1 and 50 |
+| `UNKNOWN_PARAMETER` | 400 | The query string has a parameter the endpoint does not accept | Names the unknown parameter and lists the accepted ones |
+| `RESTAURANT_NOT_FOUND` | 404 | The restaurant id does not exist | The restaurant was not found |
+| `MENU_ITEM_NOT_FOUND` | 404 | The menu item id does not exist | The menu item was not found |
+| `ORDER_NOT_FOUND` | 404 | The order id does not exist | The order was not found |
+| `RESTAURANT_CLOSED` | 409 | Ordering from a closed restaurant | This restaurant is closed |
+| `ORDER_STATUS_CONFLICT` | 409 | The move is not allowed from the order's current status | An order that is X cannot move to Y |
+| `ORDER_ALREADY_DELIVERED` | 409 | Cancelling a delivered order | This order cannot be cancelled |
+| `AMOUNT_INVALID` | 422 | The order total (items plus delivery) is below the minimum order of 150 ETB | The order total must be at least 150.00 ETB |
+| `ITEM_NOT_ON_MENU` | 422 | The menu item does not belong to that restaurant | That item is not on this restaurant's menu |
+| `UNAUTHENTICATED` | 401 | The `/admin` API key is missing or wrong | A valid X-Api-Key header is required |
+| `INTERNAL_ERROR` | 500 | An unhandled exception, caught by the exception middleware | Something went wrong on our side |
+
+### One error shape
+Every error body is a ProblemDetails (RFC 7807) with an extra `code` field:
+
+```json
+{
+  "type": "https://addiseats.et/errors/restaurant-not-found",
+  "title": "The restaurant was not found.",
+  "status": 404,
+  "detail": "Restaurant 9999 does not exist.",
+  "instance": "/api/v1/restaurants/9999",
+  "code": "RESTAURANT_NOT_FOUND",
+  "traceId": "0HNB2K3M5L9QD:00000001"
+}
+```
+
+Validation errors add an `errors` object that lists every bad field at once, so a frontend can attach each message to a form field. Every error carries a `traceId`. No error body ever contains a stack trace or an exception message.
+
+### 401 (Day 61)
+- A **401 from the bearer middleware** (no token, expired, bad signature, wrong issuer or audience) has an empty body. The client refreshes its token or logs in again.
+- A **401 from login or refresh** is a ProblemDetails: "Invalid credentials or token." It never says whether the phone number exists.
+- A **409 from register** means the phone number is already registered.
+- These responses do not carry a catalogue `code` yet.
+### 400 or 422
+400 means the request could not be parsed or is malformed. 422 means it parsed cleanly but breaks a business rule. This rule holds on every endpoint.
+
+## Status codes for four scenarios
+
+| Scenario | Status | Justification |
+|---|---|---|
+| A search that returns no rows | 200 with `"data": []` | The request succeeded and found nothing. A 404 would claim the endpoint does not exist, and 204 means no body at all. |
+| Cancelling an order that was already delivered | 409 `ORDER_ALREADY_DELIVERED` | The request is valid but conflicts with the order's current state. |
+| A request with a negative ETB total | 422 `AMOUNT_INVALID` | The body parsed cleanly but breaks a business rule (a total must be above zero). |
+| A valid token belonging to a courier who tries to edit a menu | 403 | The caller is known (so not 401), but is not allowed to do this. |
+
+## REST, GraphQL or gRPC
+
+| Scenario | Choice | Why |
+|---|---|---|
+| A public mobile API | REST | Every client, from our own app to a partner's website, can call plain HTTP and JSON, and responses can be cached and documented in Swagger. Paging and a `fields` parameter already save mobile data without adding a new query language. |
+| An internal service-to-service call | gRPC | Both ends are ours, so the compact binary format and the strongly typed contract generated from a `.proto` file are an advantage and browser support does not matter. It is faster than JSON and supports streaming. |
+| A dashboard that needs six resources on one screen | GraphQL | One query can ask for exactly the six resources and fields the screen shows, instead of six round trips that each return more than is needed. The extra complexity is acceptable for one read-heavy internal screen. |
+
+## Unknown query parameters: rejected
+
+Decision: **reject**. A query parameter an endpoint does not declare returns `400 UNKNOWN_PARAMETER`, and the message names the unknown parameter and lists the accepted ones. Ignoring it would be friendlier, but a typo such as `?aera=Bole` would then silently return all 32 restaurants and the client developer would never learn why the filter did nothing.
+
+It is one global filter (`RejectUnknownQueryParametersFilter`), so the same convention holds on `/restaurants`, `/menu-items` and `/orders`: each action accepts exactly the query parameters it declares. A path value such as `id` is not a query parameter, so `?id=1` on `/restaurants/1` is rejected too.
+
+
+## Validation layers
+
+Each layer is cheaper than the next and rejects a different kind of wrong. A rule lives in exactly one layer.
+
+| Layer | Asks | Failure | In this API |
+|---|---|---|---|
+| 1. Route constraint | Could this URL ever be valid? | 404 | `{id:int}` rejects `/orders/abc` |
+| 2. Model binding | Can the text become the declared type? | 400 `VALIDATION_FAILED` | `"restaurantId": "one"` |
+| 3. Data annotations | Is each field within its rules? | 400 `VALIDATION_FAILED`, every bad field at once | attributes on the request types |
+| 4. Business rules | Is this acceptable right now? | 404, 409 or 422 | the service returns a `Result` |
+| 5. Database constraints | The last defence | | Module 5 |
+
+## Logging policy
+
+Six rules, decided once and applied by every service.
+
+1. **Templates, never concatenation.** Every log call uses named placeholders (`"Order {OrderId} placed"`). No `$` strings and no `+`, so logs can be searched by field and not only read.
+2. **One line per request**, written by `RequestTimingMiddleware`: method, path, status and duration. Services do not log entry and exit.
+3. **Business events at Information.** An order placed, moved or cancelled is countable later.
+4. **Rejections at Information.** A validation or business-rule failure is normal traffic: the API is working. Only the catalogue code is logged.
+5. **No personal data, ever.** No full phone numbers, addresses, tokens, API keys, connection strings or request bodies. Log the area and the ids.
+6. **Every line carries the correlation id.** It is added by the scope in `CorrelationIdMiddleware`. No service adds it itself.
+
+| Event | Level | Why |
+|---|---|---|
+| A request completed | Information | One line per request |
+| An order was placed, moved or cancelled | Information | A business event |
+| A request took over one second | Warning | Not broken, but worth investigating |
+| Validation or a business rule rejected a request | Information | Normal traffic |
+| A dependency was unreachable and a customer suffered | Error | Added when payments and a database exist |
+| An unhandled exception | Error | From the exception middleware |
+| A delivery fee was computed | Debug | Detail for development only |
+
+## Day 61: authentication (JWT)
+- `POST /api/v1/auth/register | login | refresh | logout`. Access token: JWT, 15 minutes (sub, jti, name, role). Refresh token: opaque random string, 14 days, stored with expiry, revocation and ReplacedBy, rotated on every use; presenting a revoked one revokes the whole chain.
+- All four token validations are on, ClockSkew 30 seconds. Order endpoints require a token (401 documented).
+- **The signing key in appsettings.json is temporary until Day 63.**
+- Dev seed logins, password `Passw0rd!`: 0911000001 and 0911000002 (customers), 0911100001 (restaurant 1, verified), 0911100003 (restaurant 3, not verified), 0911200001 (courier).
+- Not done yet: revoking all refresh tokens on password change (there is no change-password endpoint).
