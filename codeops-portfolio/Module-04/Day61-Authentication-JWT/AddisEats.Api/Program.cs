@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+using System.Reflection;
+using AddisEats.Api.Auth;
 using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -73,7 +74,7 @@ builder.Services.AddSwaggerGen(o =>
 
             **Money.** Every amount is in Ethiopian birr (ETB), a decimal with at most two places.
 
-            **Authentication.** Not yet: it arrives in a later release.
+            **Authentication.** Bearer JWT. Log in at `POST /api/v1/auth/login`, then send `Authorization: Bearer <accessToken>`.
             """
     });
     // Where the API listens. Postman and other tools read this, so an imported collection works without editing.
@@ -99,6 +100,8 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod()));
 
+builder.Services.AddAddisEatsAuth(builder.Configuration);
+
 var app = builder.Build();
 
 // ---- 2. The pipeline, top to bottom. The order is the design.
@@ -113,7 +116,7 @@ if (app.Environment.IsDevelopment())
 
     // Development only: a deliberate throw, to prove the handler works. Hidden from Swagger.
     app.MapGet("/api/v1/debug/throw", IResult () => throw new InvalidOperationException("deliberate failure for testing"))
-       .ExcludeFromDescription();
+       .ExcludeFromDescription().AllowAnonymous();
 
     // Development only: a slow route, to see the Warning from the timing middleware.
     app.MapGet("/api/v1/debug/slow", async (int? ms) =>
@@ -121,7 +124,7 @@ if (app.Environment.IsDevelopment())
         var wait = Math.Clamp(ms ?? 1500, 0, 5000);
         await Task.Delay(wait);
         return Results.Ok(new { waitedMs = wait });
-    }).ExcludeFromDescription();
+    }).ExcludeFromDescription().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
@@ -158,8 +161,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();              // decides which endpoint matches, without running it
 // app.UseRateLimiter();       // Day 63: after routing, so limits can differ per endpoint
-// app.UseAuthentication();    // Day 61: who is the caller
-// app.UseAuthorization();     // Day 62: may they proceed
+app.UseAuthentication();      // Day 61: who is the caller
+app.UseAuthorization();       // Day 62: may they proceed
 app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
 
 app.Run();

@@ -1,4 +1,5 @@
-﻿using AddisEats.Api.Common;
+using Microsoft.AspNetCore.Authorization;
+using AddisEats.Api.Common;
 using AddisEats.Api.DTOs;
 using AddisEats.Api.Mappers;
 using AddisEats.Api.Services.OrderServices;
@@ -10,6 +11,8 @@ namespace AddisEats.Api.Controllers;
 [ApiController]
 [Route("api/v1/[controller]")]   // OrdersController -> api/v1/orders
 [Tags("Orders")]
+[Authorize]
+[ProducesResponseType(typeof(ProblemDetails), 401)]
 public class OrdersController : ApiControllerBase
 {
     private readonly IOrderService _orders;
