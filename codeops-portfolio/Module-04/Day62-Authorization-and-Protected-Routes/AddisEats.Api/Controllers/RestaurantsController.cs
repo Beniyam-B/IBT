@@ -1,4 +1,5 @@
-﻿using AddisEats.Api.Common;
+using Microsoft.AspNetCore.Authorization;
+using AddisEats.Api.Common;
 using AddisEats.Api.DTOs;
 using AddisEats.Api.Mappers;
 using AddisEats.Api.Services.MenuServices;
@@ -10,6 +11,7 @@ namespace AddisEats.Api.Controllers;
 [ApiController]
 [Route("api/v1/[controller]")]   // RestaurantsController -> api/v1/restaurants
 [Tags("Restaurants")]
+[Authorize]
 public class RestaurantsController : ApiControllerBase
 {
     private const int MaxLimit = 50;
@@ -24,6 +26,7 @@ public class RestaurantsController : ApiControllerBase
     }
 
     // GET api/v1/restaurants?area=Bole&maxFeeEtb=55&page=1&limit=5
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType<PagedResponse<RestaurantDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -43,6 +46,7 @@ public class RestaurantsController : ApiControllerBase
     }
 
     // GET api/v1/restaurants/7
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
     [ProducesResponseType<RestaurantDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -61,6 +65,7 @@ public class RestaurantsController : ApiControllerBase
     }
 
     // GET api/v1/restaurants/7/menu?category=Drinks&page=1&limit=20
+    [AllowAnonymous]
     [HttpGet("{id:int}/menu")]
     [ProducesResponseType<PagedResponse<MenuItemDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
