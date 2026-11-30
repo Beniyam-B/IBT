@@ -101,6 +101,7 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod()));
 
 builder.Services.AddAddisEatsAuth(builder.Configuration);
+builder.Services.AddAddisEatsAuthorization();
 
 var app = builder.Build();
 

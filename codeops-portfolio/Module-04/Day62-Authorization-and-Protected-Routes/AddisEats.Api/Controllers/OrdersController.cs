@@ -1,3 +1,4 @@
+using AddisEats.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using AddisEats.Api.Common;
 using AddisEats.Api.DTOs;
@@ -13,6 +14,7 @@ namespace AddisEats.Api.Controllers;
 [Tags("Orders")]
 [Authorize]
 [ProducesResponseType(typeof(ProblemDetails), 401)]
+[ProducesResponseType(typeof(ProblemDetails), 403)]
 public class OrdersController : ApiControllerBase
 {
     private readonly IOrderService _orders;
@@ -30,6 +32,7 @@ public class OrdersController : ApiControllerBase
     /// <response code="400">The request carried a query parameter this endpoint does not accept (<c>UNKNOWN_PARAMETER</c>).</response>
     /// <response code="404">There is no order with that id (<c>ORDER_NOT_FOUND</c>).</response>
     /// <response code="500">Something went wrong on our side (<c>INTERNAL_ERROR</c>). Quote the <c>traceId</c> in the body if you contact support.</response>
+    [OrderAccess(OrderOp.Read)]
     [HttpGet("{id:int}")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -63,6 +66,7 @@ public class OrdersController : ApiControllerBase
     /// <response code="415">The body must be sent as <c>application/json</c>.</response>
     /// <response code="422">The request is well formed but breaks a business rule. <c>ITEM_NOT_ON_MENU</c>: the item belongs to another restaurant. <c>AMOUNT_INVALID</c>: the total is below the 150 ETB minimum order.</response>
     /// <response code="500">Something went wrong on our side (<c>INTERNAL_ERROR</c>). Quote the <c>traceId</c> in the body if you contact support.</response>
+    [Authorize(Roles = "Customer")]
     [HttpPost]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -100,6 +104,8 @@ public class OrdersController : ApiControllerBase
     /// <response code="409"><c>ORDER_STATUS_CONFLICT</c>: the order cannot make that move from its current status.</response>
     /// <response code="415">The body must be sent as <c>application/json</c>.</response>
     /// <response code="500">Something went wrong on our side (<c>INTERNAL_ERROR</c>). Quote the <c>traceId</c> in the body if you contact support.</response>
+    [Authorize(Roles = "Restaurant")]
+    [OrderAccess(OrderOp.UpdateStatus)]
     [HttpPatch("{id:int}/status")]
     [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -129,6 +135,7 @@ public class OrdersController : ApiControllerBase
     /// <response code="404">There is no order with that id (<c>ORDER_NOT_FOUND</c>).</response>
     /// <response code="409">The order can no longer be cancelled. <c>ORDER_ALREADY_DELIVERED</c>: it has been delivered. <c>ORDER_STATUS_CONFLICT</c>: it is already on its way.</response>
     /// <response code="500">Something went wrong on our side (<c>INTERNAL_ERROR</c>). Quote the <c>traceId</c> in the body if you contact support.</response>
+    [OrderAccess(OrderOp.Cancel)]
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
