@@ -362,3 +362,38 @@ Ordering and delivery for restaurants in Addis Ababa.
 ```
 
 ![The Swagger page grouped by tag](AddisEats.Api/docs/swagger-grouped.png)
+## Day 60, exercise 8: docs/openapi.json and Postman
+
+The specification is exported while the app is running, and committed, so a reviewer, a frontend developer or Postman needs the file and not a running server:
+
+```powershell
+curl.exe -s -o AddisEats.Api\docs\openapi.json http://localhost:5217/swagger/v1/swagger.json
+```
+
+The file has a `servers` entry for `http://localhost:5217`. Before importing it was checked: valid OpenAPI 3, all ten operations present, every schema reference resolves, and no debug, lab or admin route in it.
+
+Imported into Postman as a collection, with no edits to the file. What the import did:
+
+- The collection is grouped into folders that follow the URL path (`api > v1 > orders > {id} > status`), not the Swagger tags.
+- The `servers` entry became a `{{baseUrl}}` collection variable, so every request pointed at the local API with no environment to set up.
+- The descriptions written in the XML comments became the names of the saved example responses.
+
+![The collection imported into Postman](AddisEats.Api/docs/postman-import.png)
+
+Each of the ten requests was sent as imported (only a path value filled in, and optional query parameters unticked):
+
+| Request | Expected | What happened | Why |
+|---|---|---|---|
+| `GET /restaurants` | 200 | 200 | as expected |
+| `GET /restaurants/{id}` | 200 | 200 | as expected |
+| `GET /restaurants/{id}/menu` | 200 | 200 | as expected |
+| `GET /menu-items` | 200 | 200 | as expected |
+| `GET /menu-items/{id}` | 200 | 200 | as expected |
+| `POST /menu-items` | 201 | **400** `VALIDATION_FAILED` | `CreateMenuItemDto` had no example, so Postman filled `priceEtb` with a random number (it started 89) that has more than two decimal places. `EtbAmountAttribute` correctly rejected it: `errors.priceEtb` said "The amount can have at most two decimal places." The API was right, the specification was incomplete. |
+| `POST /orders` | 201 | 201 | as expected: `CreateOrderDto` has an example on every property (exercise 6) |
+| `GET /orders/{id}` | 200 | 200 | as expected |
+| `PATCH /orders/{id}/status` | 200 | **409** `ORDER_STATUS_CONFLICT` | `UpdateOrderStatusDto` had no example, so Postman picked a random status, `Delivered`. Order 3 was `Placed`, and an order moves one step at a time: "An order that is Placed cannot move to Delivered." The API was right, the specification was incomplete. |
+| `DELETE /orders/{id}` | 204 | 204 | as expected |
+
+**What it taught:** the two failures have one cause. An importer builds sample values from the examples in the specification, and where there is none it invents one that breaks the API's own rules. The fix is an example on every DTO property (done in the capstone), not a change to the API.
+
