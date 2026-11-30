@@ -870,15 +870,19 @@
           {
             "name": "Area",
             "in": "query",
+            "description": "Only restaurants in this area.",
             "schema": {
               "maxLength": 50,
               "minLength": 0,
-              "type": "string"
-            }
+              "type": "string",
+              "example": "Bole"
+            },
+            "example": "Bole"
           },
           {
             "name": "Areas",
             "in": "query",
+            "description": "Several areas at once: repeat the parameter, as in areas=Bole&areas=Ayat. An empty list means no filter.",
             "schema": {
               "type": "array",
               "items": {
@@ -889,28 +893,37 @@
           {
             "name": "MaxFeeEtb",
             "in": "query",
+            "description": "The highest delivery fee in ETB. Leave it out for no limit. 0 means free delivery only.",
             "schema": {
               "maximum": 10000,
               "minimum": 0,
               "type": "number",
-              "format": "double"
-            }
+              "format": "double",
+              "example": 55
+            },
+            "example": 55
           },
           {
             "name": "Page",
             "in": "query",
+            "description": "The page number, starting at 1.",
             "schema": {
               "type": "integer",
-              "format": "int32"
-            }
+              "format": "int32",
+              "example": 1
+            },
+            "example": 1
           },
           {
             "name": "Limit",
             "in": "query",
+            "description": "How many restaurants per page, from 1 to 50.",
             "schema": {
               "type": "integer",
-              "format": "int32"
-            }
+              "format": "int32",
+              "example": 20
+            },
+            "example": 20
           }
         ],
         "responses": {
@@ -1215,19 +1228,26 @@
           "name": {
             "maxLength": 100,
             "minLength": 2,
-            "type": "string"
+            "type": "string",
+            "description": "The dish name, 2 to 100 characters.",
+            "example": "Doro Wat"
           },
           "category": {
             "maxLength": 50,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "The menu category, up to 50 characters.",
+            "example": "Mains"
           },
           "priceEtb": {
             "type": "number",
-            "format": "double"
+            "description": "The price in Ethiopian birr (ETB): above zero, with at most two decimal places.",
+            "format": "double",
+            "example": 320.50
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "The body of a request to add a dish to the menu. There is no id: the server chooses it."
       },
       "CreateOrderDto": {
         "required": [
@@ -1287,26 +1307,37 @@
         "properties": {
           "id": {
             "type": "integer",
-            "format": "int32"
+            "description": "The menu item's id.",
+            "format": "int32",
+            "example": 1
           },
           "restaurantId": {
             "type": "integer",
-            "format": "int32"
+            "description": "The restaurant that sells it. 0 means it is not attached to a restaurant yet.",
+            "format": "int32",
+            "example": 1
           },
           "name": {
             "type": "string",
-            "nullable": true
+            "description": "The dish name.",
+            "nullable": true,
+            "example": "Firfir"
           },
           "category": {
             "type": "string",
-            "nullable": true
+            "description": "The menu category.",
+            "nullable": true,
+            "example": "Breakfast"
           },
           "priceEtb": {
             "type": "number",
-            "format": "double"
+            "description": "The price in Ethiopian birr (ETB).",
+            "format": "double",
+            "example": 160
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A dish on a restaurant's menu."
       },
       "MenuItemDtoPagedResponse": {
         "type": "object",
@@ -1316,74 +1347,98 @@
             "items": {
               "$ref": "#/components/schemas/MenuItemDto"
             },
+            "description": "The items on this page. Empty when nothing matches.",
             "nullable": true
           },
           "page": {
             "type": "integer",
-            "format": "int32"
+            "description": "The page number, starting at 1.",
+            "format": "int32",
+            "example": 1
           },
           "pageSize": {
             "type": "integer",
-            "format": "int32"
+            "description": "How many items fit on a page.",
+            "format": "int32",
+            "example": 20
           },
           "total": {
             "type": "integer",
-            "format": "int32"
+            "description": "How many items match in all, across every page.",
+            "format": "int32",
+            "example": 32
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "The envelope every list endpoint returns."
       },
       "OrderDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
-            "format": "int32"
+            "description": "The order's id.",
+            "format": "int32",
+            "example": 3
           },
           "restaurantId": {
             "type": "integer",
-            "format": "int32"
+            "description": "The restaurant the order was placed with.",
+            "format": "int32",
+            "example": 1
           },
           "menuItemId": {
             "type": "integer",
-            "format": "int32"
+            "description": "The menu item that was ordered.",
+            "format": "int32",
+            "example": 1
           },
           "quantity": {
             "type": "integer",
-            "format": "int32"
+            "description": "How many portions were ordered.",
+            "format": "int32",
+            "example": 2
           },
           "totalEtb": {
             "type": "number",
-            "format": "double"
+            "description": "The total in ETB, worked out by the server: price times quantity plus the delivery fee.",
+            "format": "double",
+            "example": 370
           },
           "status": {
-            "$ref": "#/components/schemas/OrderStatus"
+            "enum": [
+              "Placed",
+              "Preparing",
+              "OnTheWay",
+              "Delivered",
+              "Cancelled"
+            ],
+            "type": "string",
+            "description": "Where the order is now: Placed, Preparing, OnTheWay, Delivered or Cancelled.",
+            "example": "Placed"
           },
           "placedOn": {
             "type": "string",
-            "format": "date-time"
+            "description": "When the order was placed, in UTC.",
+            "format": "date-time",
+            "example": "2026-11-21T06:00:15Z"
           },
           "customerPhone": {
             "type": "string",
-            "nullable": true
+            "description": "The customer's phone number.",
+            "nullable": true,
+            "example": "0911001234"
           },
           "scheduledFor": {
             "type": "string",
+            "description": "The delivery time the customer chose, in UTC. Left out for delivery as soon as possible.",
             "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "example": "2030-01-01T10:00:00Z"
           }
         },
-        "additionalProperties": false
-      },
-      "OrderStatus": {
-        "enum": [
-          "Placed",
-          "Preparing",
-          "OnTheWay",
-          "Delivered",
-          "Cancelled"
-        ],
-        "type": "string"
+        "additionalProperties": false,
+        "description": "An order, as clients see it."
       },
       "ProblemDetails": {
         "type": "object",
@@ -1417,29 +1472,42 @@
         "properties": {
           "id": {
             "type": "integer",
-            "format": "int32"
+            "description": "The restaurant's id.",
+            "format": "int32",
+            "example": 13
           },
           "name": {
             "type": "string",
-            "nullable": true
+            "description": "The restaurant's name.",
+            "nullable": true,
+            "example": "Habesha Kitfo House"
           },
           "address": {
             "type": "string",
-            "nullable": true
+            "description": "The area of Addis Ababa where the restaurant is.",
+            "nullable": true,
+            "example": "Bole"
           },
           "phone": {
             "type": "string",
-            "nullable": true
+            "description": "The restaurant's phone number.",
+            "nullable": true,
+            "example": "0911001301"
           },
           "isActive": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "False when the restaurant is closed and cannot take orders.",
+            "example": true
           },
           "deliveryFeeEtb": {
             "type": "number",
-            "format": "double"
+            "description": "The delivery fee, in Ethiopian birr (ETB).",
+            "format": "double",
+            "example": 50
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A restaurant as clients see it. The owner's private details are never included."
       },
       "RestaurantDtoPagedResponse": {
         "type": "object",
@@ -1449,31 +1517,50 @@
             "items": {
               "$ref": "#/components/schemas/RestaurantDto"
             },
+            "description": "The items on this page. Empty when nothing matches.",
             "nullable": true
           },
           "page": {
             "type": "integer",
-            "format": "int32"
+            "description": "The page number, starting at 1.",
+            "format": "int32",
+            "example": 1
           },
           "pageSize": {
             "type": "integer",
-            "format": "int32"
+            "description": "How many items fit on a page.",
+            "format": "int32",
+            "example": 20
           },
           "total": {
             "type": "integer",
-            "format": "int32"
+            "description": "How many items match in all, across every page.",
+            "format": "int32",
+            "example": 32
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "The envelope every list endpoint returns."
       },
       "UpdateOrderStatusDto": {
         "type": "object",
         "properties": {
           "status": {
-            "$ref": "#/components/schemas/OrderStatus"
+            "enum": [
+              "Placed",
+              "Preparing",
+              "OnTheWay",
+              "Delivered",
+              "Cancelled"
+            ],
+            "type": "string",
+            "description": "The status to move to. An order moves one step at a time: Placed, Preparing, OnTheWay, Delivered. To cancel an order use DELETE.",
+            "format": "Enumeration",
+            "example": "Preparing"
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "The body of a request to move an order forward."
       },
       "ValidationProblemDetails": {
         "type": "object",
