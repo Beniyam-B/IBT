@@ -73,6 +73,8 @@ builder.Services.AddSwaggerGen(o =>
             **Authentication.** Not yet: it arrives in a later release.
             """
     });
+    // Where the API listens. Postman and other tools read this, so an imported collection works without editing.
+    o.AddServer(new OpenApiServer { Url = "http://localhost:5217", Description = "Local development" });
     // The XML comments in the code become the descriptions on the Swagger page.
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
     o.IncludeXmlComments(xml);
@@ -157,6 +159,7 @@ app.UseRouting();              // decides which endpoint matches, without runnin
 app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
 
 app.Run();
+
 
 
 
