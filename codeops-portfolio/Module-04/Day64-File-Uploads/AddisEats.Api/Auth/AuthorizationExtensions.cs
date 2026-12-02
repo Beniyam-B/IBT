@@ -15,6 +15,7 @@ public static class AuthorizationExtensions
         });
         services.AddSingleton<IAuthorizationHandler, OrderCustomerHandler>();
         services.AddSingleton<IAuthorizationHandler, OrderRestaurantHandler>();
+        services.AddSingleton<IAuthorizationHandler, MenuItemOwnerHandler>();
         return services;
     }
 }
