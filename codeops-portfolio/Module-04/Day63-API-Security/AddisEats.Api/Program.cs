@@ -16,7 +16,7 @@ const string FrontendPolicy = "frontend";
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.ConfigureKestrel(o => { o.AddServerHeader = false; });   // do not advertise the server
+builder.WebHost.ConfigureKestrel(o => { o.AddServerHeader = false; o.Limits.MaxRequestBodySize = RequestLimits.MaxBodyBytes; });   // do not advertise the server
 
 // ---- 1. Register services: what the app CAN do
 builder.Services.AddControllers(options =>
@@ -114,6 +114,7 @@ app.UseMiddleware<SecurityHeadersMiddleware>();   // first: every response, even
 app.UseMiddleware<ExceptionHandlingMiddleware>();   // outermost: it can report a failure in anything below it
 app.UseMiddleware<CorrelationIdMiddleware>();       // the id exists before anything logs
 app.UseMiddleware<RequestTimingMiddleware>();       // measures everything below it, so it comes early
+app.UseMiddleware<RequestSizeMiddleware>();       // 413 for a body over the cap
 
 if (app.Environment.IsDevelopment())
 {

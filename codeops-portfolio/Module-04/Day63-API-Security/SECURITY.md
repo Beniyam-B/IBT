@@ -53,3 +53,12 @@ Everything here was tested against my own API, running locally. Probe output: `A
 - The `Server` header is removed (`AddServerHeader = false`).
 - HSTS is enabled outside Development only. It cannot be tested on localhost, because it would pin localhost to https.
 - Headers as sent are in `docs/day63-after.txt`; the browser network-tab screenshot is `docs/day63-headers.png`.
+## Exercise 6: size limits
+
+| Limit | Value | Result when exceeded |
+|---|---|---|
+| Request body | 2 MB (`RequestLimits.MaxBodyBytes`, also set on Kestrel) | 413 `PAYLOAD_TOO_LARGE` ProblemDetails. Before the change, a 10 MB body was read in full and rejected with 400. |
+| Collections in a DTO | No DTO has a collection today (an order holds one item), so there is nothing to cap. Rule for the future: every collection gets `[MaxLength]`. | |
+| Page size | `limit` must be 1 to 50 | 400 `INVALID_PAGING`. I chose reject over silent clamping, because a clamp hides the client's mistake. |
+
+Day 64's upload endpoints will raise the body cap for themselves with `[RequestSizeLimit]`; everything else stays at 2 MB.
