@@ -29,3 +29,13 @@ Everything here was tested against my own API, running locally. Probe output: `A
 | `isPaid` | 400 validation failed | Not on `CreateOrderDto`. |
 
 **Gap found while doing this:** `phone` is on `CreateOrderDto`, and an order is owned by its phone, so a customer could place an order under another customer's phone. **Fix:** `[UseCallerPhone]` on `POST /orders` overwrites the body phone with the phone of the logged-in customer. The field is still accepted (existing clients keep working) but ignored. The final probe checks it: Almaz posts an order with Dawit's phone, then Almaz can read it (200) and Dawit cannot (403).
+## Exercise 4: CORS
+
+| | Before | After |
+|---|---|---|
+| Origins | Hard-coded in `Program.cs` (localhost 5173 and 3000) | Read from `Cors:Origins`. `appsettings.json` lists only `https://addiseats.et`; `appsettings.Development.json` adds the two localhost origins. |
+| Methods | Any | GET, POST, PATCH, DELETE |
+| Headers | Any | Authorization, Content-Type, X-Correlation-Id |
+| Credentials | Not allowed | Allowed (only possible because the origins are named) |
+
+`UseCors` already runs before `UseAuthentication`, so the preflight OPTIONS request is answered before authentication. Preflight results are in `docs/day63-after.txt`: `https://evil.example` gets no `Access-Control-Allow-Origin`, `http://localhost:5173` does, and a preflight for PUT gets none.

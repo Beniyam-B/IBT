@@ -93,12 +93,14 @@ builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IRequestScratch, RequestScratch>();
 
-// CORS: only the origins we trust (5173 = Vite, 3000 = Next.js / Create React App).
+// CORS: origins come from configuration (Cors:Origins), never from code.
+var allowedOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>();
 builder.Services.AddCors(options =>
     options.AddPolicy(FrontendPolicy, policy =>
-        policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
-              .AllowAnyHeader()
-              .AllowAnyMethod()));
+        policy.WithOrigins(allowedOrigins)
+              .WithMethods("GET", "POST", "PATCH", "DELETE")
+              .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id")
+              .AllowCredentials()));
 
 builder.Services.AddAddisEatsAuth(builder.Configuration);
 builder.Services.AddAddisEatsAuthorization();
