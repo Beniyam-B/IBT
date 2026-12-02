@@ -1,5 +1,6 @@
 using System.Reflection;
 using AddisEats.Api.Auth;
+using AddisEats.Api.Storage;
 using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -106,6 +107,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddAddisEatsAuth(builder.Configuration);
 builder.Services.AddAddisEatsRateLimits(builder.Configuration);
+builder.Services.AddAddisEatsUploads();
 builder.Services.AddAddisEatsAuthorization();
 
 var app = builder.Build();

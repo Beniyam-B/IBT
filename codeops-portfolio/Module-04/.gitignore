@@ -2,3 +2,8 @@ bin/
 obj/
 .vs/
 *.user
+
+# Day 64: uploaded files must never be committed
+uploads/
+**/uploads/
+**/docs/samples/big.jpg
