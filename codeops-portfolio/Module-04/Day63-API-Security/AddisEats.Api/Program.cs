@@ -105,6 +105,7 @@ builder.Services.AddCors(options =>
               .AllowCredentials()));
 
 builder.Services.AddAddisEatsAuth(builder.Configuration);
+builder.Services.AddAddisEatsRateLimits(builder.Configuration);
 builder.Services.AddAddisEatsAuthorization();
 
 var app = builder.Build();
@@ -168,8 +169,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseRouting();              // decides which endpoint matches, without running it
-// app.UseRateLimiter();       // Day 63: after routing, so limits can differ per endpoint
 app.UseAuthentication();      // Day 61: who is the caller
+app.UseRateLimiter();         // Day 63: after authentication, so limits can be per user
 app.UseAuthorization();       // Day 62: may they proceed
 app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
 

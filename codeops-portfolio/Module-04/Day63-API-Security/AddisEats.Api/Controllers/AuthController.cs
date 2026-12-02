@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using AddisEats.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,8 @@ namespace AddisEats.Api.Controllers;
 [Tags("Auth")]
 public class AuthController(UserStore users, TokenService tokens) : ControllerBase
 {
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(typeof(ProblemDetails), 429)]
     [HttpPost("register")]
     [ProducesResponseType(typeof(UserDto), 201)]
     [ProducesResponseType(typeof(ProblemDetails), 409)]
@@ -21,6 +24,8 @@ public class AuthController(UserStore users, TokenService tokens) : ControllerBa
         return StatusCode(201, new UserDto(u.Id, u.FullName, u.Role));
     }
 
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(typeof(ProblemDetails), 429)]
     [HttpPost("login")]
     [ProducesResponseType(typeof(AuthResponse), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 401)]

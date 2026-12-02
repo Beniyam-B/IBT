@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using AddisEats.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using AddisEats.Api.Common;
@@ -67,6 +68,9 @@ public class OrdersController : ApiControllerBase
     /// <response code="422">The request is well formed but breaks a business rule. <c>ITEM_NOT_ON_MENU</c>: the item belongs to another restaurant. <c>AMOUNT_INVALID</c>: the total is below the 150 ETB minimum order.</response>
     /// <response code="500">Something went wrong on our side (<c>INTERNAL_ERROR</c>). Quote the <c>traceId</c> in the body if you contact support.</response>
     [UseCallerPhone]
+    [EnableRateLimiting("orders")]
+    [ProducesResponseType(typeof(ProblemDetails), 429)]
+    [ProducesResponseType(typeof(ProblemDetails), 413)]
     [Authorize(Roles = "Customer")]
     [HttpPost]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]

@@ -74,3 +74,15 @@ Day 64's upload endpoints will raise the body cap for themselves with `[RequestS
 - **The old key is still in Git history** (Day 61 and 62 commits and the Day 61 and 62 folders). Removing it in a later commit does not remove it from history, so the old value is treated as leaked. It was a placeholder that was only ever used on my machine, and it is dead. The remedy is the rotation above, not a history rewrite.
 - Reading code did not change: `builder.Configuration["Jwt:SigningKey"]` works because only the source moved.
 - On a new machine: `dotnet user-secrets set "Jwt:SigningKey" "<48 random bytes, base64>"` in `AddisEats.Api`.
+## Exercise 8: rate limits
+
+| Endpoint | Limit | Counted by | When exceeded |
+|---|---|---|---|
+| `POST /auth/login` and `POST /auth/register` | 5 per minute, shared | client address (no token yet) | 429 `RATE_LIMITED` with a `Retry-After` header |
+| `POST /orders` | 10 per minute | the user (`sub` claim); the address only if there is no token | 429 `RATE_LIMITED` with a `Retry-After` header |
+
+- Limits come from `RateLimits:AuthPerMinute` and `RateLimits:OrdersPerMinute`, so production can differ from development without code changes.
+- `UseRateLimiter` is placed after `UseAuthentication` (not directly after routing) because the per-user partition needs the authenticated user.
+- Refresh and logout are not limited: they need a 64-character random refresh token, which cannot be guessed.
+- The limiter keeps its counts in memory, per server instance.
+- Results (including the `Retry-After` value and a second user still being served) are in `docs/day63-after.txt`.
