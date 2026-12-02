@@ -20,3 +20,12 @@ Everything here was tested against my own API, running locally. Probe output: `A
 | Why | `RegisterDto` only declares `fullName`, `phone` and `password`, and the JSON options reject unknown members. The role is assigned inside `UserStore.Register` and is always Customer. |
 | Change | None needed. |
 | After | Same 400 (see `docs/day63-after.txt`). |
+## Exercise 3: `totalEtb` and `customerId` in an order body
+
+| Field sent | Before | Why |
+|---|---|---|
+| `totalEtb` | 400 validation failed | Not on `CreateOrderDto`. The total is computed by the server from the menu price, quantity and delivery fee. |
+| `customerId` | 400 validation failed | Not on `CreateOrderDto`. |
+| `isPaid` | 400 validation failed | Not on `CreateOrderDto`. |
+
+**Gap found while doing this:** `phone` is on `CreateOrderDto`, and an order is owned by its phone, so a customer could place an order under another customer's phone. **Fix:** `[UseCallerPhone]` on `POST /orders` overwrites the body phone with the phone of the logged-in customer. The field is still accepted (existing clients keep working) but ignored. The final probe checks it: Almaz posts an order with Dawit's phone, then Almaz can read it (200) and Dawit cannot (403).
