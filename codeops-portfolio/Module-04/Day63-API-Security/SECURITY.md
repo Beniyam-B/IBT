@@ -39,3 +39,17 @@ Everything here was tested against my own API, running locally. Probe output: `A
 | Credentials | Not allowed | Allowed (only possible because the origins are named) |
 
 `UseCors` already runs before `UseAuthentication`, so the preflight OPTIONS request is answered before authentication. Preflight results are in `docs/day63-after.txt`: `https://evil.example` gets no `Access-Control-Allow-Origin`, `http://localhost:5173` does, and a preflight for PUT gets none.
+## Exercise 5: security headers, Server header, HSTS
+
+| Header | Value | Set on |
+|---|---|---|
+| X-Content-Type-Options | nosniff | every response |
+| Referrer-Policy | no-referrer | every response |
+| X-Frame-Options | DENY | every response except Swagger UI pages |
+| Content-Security-Policy | default-src 'none' | every response except Swagger UI pages |
+
+- The middleware is registered first, so error responses and 401s carry the headers too.
+- The Swagger UI pages (development only) are exempt from the strict policy because the UI needs scripts and styles; the API itself returns only JSON.
+- The `Server` header is removed (`AddServerHeader = false`).
+- HSTS is enabled outside Development only. It cannot be tested on localhost, because it would pin localhost to https.
+- Headers as sent are in `docs/day63-after.txt`; the browser network-tab screenshot is `docs/day63-headers.png`.

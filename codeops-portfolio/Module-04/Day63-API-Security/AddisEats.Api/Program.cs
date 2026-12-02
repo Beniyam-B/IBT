@@ -16,6 +16,8 @@ const string FrontendPolicy = "frontend";
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(o => { o.AddServerHeader = false; });   // do not advertise the server
+
 // ---- 1. Register services: what the app CAN do
 builder.Services.AddControllers(options =>
     {
@@ -108,6 +110,7 @@ builder.Services.AddAddisEatsAuthorization();
 var app = builder.Build();
 
 // ---- 2. The pipeline, top to bottom. The order is the design.
+app.UseMiddleware<SecurityHeadersMiddleware>();   // first: every response, even an error, carries the headers
 app.UseMiddleware<ExceptionHandlingMiddleware>();   // outermost: it can report a failure in anything below it
 app.UseMiddleware<CorrelationIdMiddleware>();       // the id exists before anything logs
 app.UseMiddleware<RequestTimingMiddleware>();       // measures everything below it, so it comes early
@@ -130,6 +133,7 @@ if (app.Environment.IsDevelopment())
     }).ExcludeFromDescription().AllowAnonymous();
 }
 
+if (!app.Environment.IsDevelopment()) app.UseHsts();   // production only: it would pin localhost to https
 app.UseHttpsRedirection();
 app.UseCors(FrontendPolicy);   // before routing, so a preflight request is answered
 
