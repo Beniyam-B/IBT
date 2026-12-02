@@ -62,3 +62,15 @@ Everything here was tested against my own API, running locally. Probe output: `A
 | Page size | `limit` must be 1 to 50 | 400 `INVALID_PAGING`. I chose reject over silent clamping, because a clamp hides the client's mistake. |
 
 Day 64's upload endpoints will raise the body cap for themselves with `[RequestSizeLimit]`; everything else stays at 2 MB.
+## Exercise 7: the signing key
+
+| | Before | After |
+|---|---|---|
+| Where the key lives | A literal in `appsettings.json`, committed and pushed on Day 61 | Development: `dotnet user-secrets` (stored outside the repository). Production: the `Jwt__SigningKey` environment variable. |
+| `appsettings.json` | Contained `Jwt:SigningKey` | Contains no key. |
+| Missing key | An unclear crypto exception | The app stops at startup with a message that names the setting and never prints a value. |
+
+- **Rotated.** The new key is 48 random bytes, generated on this machine and never written to a file in the repository. Every token signed with the old key is invalid.
+- **The old key is still in Git history** (Day 61 and 62 commits and the Day 61 and 62 folders). Removing it in a later commit does not remove it from history, so the old value is treated as leaked. It was a placeholder that was only ever used on my machine, and it is dead. The remedy is the rotation above, not a history rewrite.
+- Reading code did not change: `builder.Configuration["Jwt:SigningKey"]` works because only the source moved.
+- On a new machine: `dotnet user-secrets set "Jwt:SigningKey" "<48 random bytes, base64>"` in `AddisEats.Api`.

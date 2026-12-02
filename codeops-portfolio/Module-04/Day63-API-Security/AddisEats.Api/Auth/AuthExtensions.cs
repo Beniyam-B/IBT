@@ -10,6 +10,8 @@ public static class AuthExtensions
     {
         services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
         var jwt = config.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+        if (jwt.SigningKey.Length < 32)
+            throw new InvalidOperationException("Jwt:SigningKey is missing or shorter than 32 characters. Set it with 'dotnet user-secrets set Jwt:SigningKey <value>' (development) or the Jwt__SigningKey environment variable (production).");
 
         services.AddSingleton<UserStore>();
         services.AddSingleton<TokenService>();
