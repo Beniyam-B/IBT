@@ -1,0 +1,14 @@
+# Security review (Day 63)
+
+Everything here was tested against my own API, running locally. Probe output: `AddisEats.Api/docs/day63-before.txt` (before any change) and `AddisEats.Api/docs/day63-after.txt` (after all changes).
+
+## Exercise 1: the six threat-model questions (before any change)
+
+| # | Question | What I checked | Answer | Verdict |
+|---|---|---|---|---|
+| 1 | What can I reach without a token? | Every route with no Authorization header | The five GET browse endpoints (restaurants, menu items) return 200: a public catalogue, on purpose. Register, login, refresh and logout are anonymous by necessity. GET order, POST order and POST menu item return 401. `/admin/stats` returns 401 without the API key. The `/api/v1/debug/*` routes are anonymous but are only mapped in Development. | Fine |
+| 2 | What can I reach with the wrong token? | A courier token on POST order, PATCH status, POST menu item, DELETE order | All four return 403. | Fine |
+| 3 | What if I change the id? | Dawit reads and cancels Almaz's order 1, Almaz reads order 2, order 999 | 403, 403, 403, and 404 for the order that does not exist. The Day 62 resource handlers hold. | Fine |
+| 4 | What if I send extra fields? | `role` on register; `totalEtb`, `customerId`, `isPaid` on an order | All four return 400 validation failed. The request types are allow-lists and unknown JSON members are rejected (stricter than silently discarding). Reading `CreateOrderDto` showed one more problem: it carries `phone`, and orders are owned by phone, so a customer could place an order under someone else's phone. | Gap, fixed in exercise 3 |
+| 5 | What if I send far too much? | `limit=1000000`; a 10 MB body; 30 wrong logins in a row | The page size returns 400 INVALID_PAGING (I chose reject over clamp). The 10 MB body was read in full and only then rejected with 400, because the default body limit is 30 MB. All 30 logins returned 401, so there is no rate limit. | Gap, fixed in exercises 6 and 8 |
+| 6 | What does the error tell me? | Login with an unknown phone and a wrong password; the deliberate 500; response headers; CORS preflights | Unknown phone and wrong password return the same response, so accounts cannot be enumerated. The 500 body is generic with a trace id and no stack trace. The `Server` header is present, none of the four security headers is set, and HSTS is absent. CORS refused `evil.example` but the origins were hard-coded and every method and header was allowed. The JWT signing key sits in `appsettings.json` and was committed on Day 61. | Gaps, fixed in exercises 4, 5 and 7 |
