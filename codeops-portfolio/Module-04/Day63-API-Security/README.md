@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 62): authentication and authorization
+# AddisEats.Api (Day 63): security hardening
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -26,7 +26,7 @@ Seeded logins (development only, password `Passw0rd!`):
 - [Day 61: authentication (JWT)](AddisEats.Api/docs/day61-authentication.md)
 
 ## What changed since Day 60
-- **Day 61, authentication.** New `auth` endpoints (register, login, refresh, logout). Passwords are hashed with `PasswordHasher`. Access token: JWT, 15 minutes. Refresh token: opaque, 14 days, rotated on every use. All four token validations are on. The signing key is temporary until Day 63.
+- **Day 61, authentication.** New `auth` endpoints (register, login, refresh, logout). Passwords are hashed with `PasswordHasher`. Access token: JWT, 15 minutes. Refresh token: opaque, 14 days, rotated on every use. All four token validations are on. The signing key moved to user secrets on Day 63.
 - **Day 62, authorization.** Every endpoint needs a token unless it is marked `[AllowAnonymous]` (FallbackPolicy). Roles on orders and menu creation, the `VerifiedRestaurant` policy (role + claim), and resource-based checks so a customer or restaurant can only touch its own orders. The permission matrix is at the end of this file.
 - **Swagger and `docs/openapi.json`** were regenerated and now include the auth endpoints and the 401 and 403 responses.
 - The Day 60 exercise notes moved to [docs/day60-logging-and-documentation.md](AddisEats.Api/docs/day60-logging-and-documentation.md). They describe the API before authentication existed.
@@ -260,3 +260,13 @@ The exported collection is `AddisEats.Api/docs/addiseats.postman_collection.json
 
 ![Swagger, grouped by tag, with the Auth group](AddisEats.Api/docs/swagger-day62.png)
 ![The Postman collection with a 403 response](AddisEats.Api/docs/postman-day62.png)
+
+## Day 63: security hardening
+
+The full review is in [SECURITY.md](SECURITY.md). What changed:
+
+- **Transport and origin:** CORS origins, methods and headers are named and read from `Cors:Origins`; four security headers on every response; no `Server` header; HSTS outside Development.
+- **Input:** the order phone comes from the token; unknown JSON fields are rejected; the request body is capped at 2 MB (413 `PAYLOAD_TOO_LARGE`); page size must be 1 to 50.
+- **Abuse:** login and register are limited to 5 per minute per address, orders to 10 per minute per user; both answer 429 `RATE_LIMITED` with `Retry-After`. Limits are configurable in `RateLimits`.
+- **Secrets:** the JWT signing key is out of the repository. Development: `dotnet user-secrets set "Jwt:SigningKey" "<value of at least 32 characters>"` in `AddisEats.Api`. Production: the `Jwt__SigningKey` environment variable. The app refuses to start without it.
+- New error codes: `PAYLOAD_TOO_LARGE` (413) and `RATE_LIMITED` (429). `docs/openapi.json` was regenerated and documents 413 and 429.

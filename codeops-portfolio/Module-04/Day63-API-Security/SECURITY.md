@@ -86,3 +86,99 @@ Day 64's upload endpoints will raise the body cap for themselves with `[RequestS
 - Refresh and logout are not limited: they need a 64-character random refresh token, which cannot be guessed.
 - The limiter keeps its counts in memory, per server instance.
 - Results (including the `Retry-After` value and a second user still being served) are in `docs/day63-after.txt`.
+
+## Results
+
+Before any change (`docs/day63-before.txt`):
+
+```
+
+Q                  Request                                           Status                  Body                                                                                                                                                                   
+-                  -------                                           ------                  ----                                                                                                                                                                   
+Q1 no token        GET /api/v1/restaurants                           200                     {"data":[{"id":8,"name":"Abay Restaurant","address":"Megenagna","phone":"0911000123","isAc...                                                                          
+Q1 no token        GET /api/v1/menu-items                            200                     {"data":[{"id":19,"restaurantId":4,"name":"Sambusa","category":"Snacks","priceEtb":40},{"i...                                                                          
+Q1 no token        GET /api/v1/orders/1                              401                                                                                                                                                                                            
+Q1 no token        POST /api/v1/orders                               401                                                                                                                                                                                            
+Q1 no token        POST /api/v1/menu-items                           401                                                                                                                                                                                            
+Q1 no token        GET /admin/stats                                  401                     {"type":"https://addiseats.et/errors/unauthenticated","title":"A valid API key is required...                                                                          
+Q1 no token        GET /api/v1/debug/throw                           500                     {"type":"https://addiseats.et/errors/internal-error","title":"Something went wrong on our ...                                                                          
+Q2 courier         POST /api/v1/orders                               403                                                                                                                                                                                            
+Q2 courier         PATCH /api/v1/orders/1/status                     403                                                                                                                                                                                            
+Q2 courier         POST /api/v1/menu-items                           403                                                                                                                                                                                            
+Q2 courier         DELETE /api/v1/orders/1                           403                                                                                                                                                                                            
+Q3 id swap         GET /api/v1/orders/1                              403                                                                                                                                                                                            
+Q3 id swap         GET /api/v1/orders/2                              403                                                                                                                                                                                            
+Q3 id swap         DELETE /api/v1/orders/1                           403                                                                                                                                                                                            
+Q3 id swap         GET /api/v1/orders/999                            404                     {"type":"https://addiseats.et/errors/order-not-found","title":"The order was not found.","...                                                                          
+Q4 baseline        POST /api/v1/orders                               201                     {"id":3,"restaurantId":1,"menuItemId":1,"quantity":2,"totalEtb":370,"status":"Placed","pla...                                                                          
+Q4 extra field     POST /api/v1/auth/register                        400                     {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                                                                          
+Q4 extra field     POST /api/v1/orders                               400                     {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                                                                          
+Q4 extra field     POST /api/v1/orders                               400                     {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                                                                          
+Q4 extra field     POST /api/v1/orders                               400                     {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                                                                          
+Q5 page size       GET /api/v1/restaurants?limit=1000000             400                     {"type":"https://addiseats.et/errors/invalid-paging","title":"The page or limit is out of ...                                                                          
+Q5 10 MB body      POST /api/v1/orders                               400                     {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                                                                          
+Q5 30 wrong logins POST /api/v1/auth/login x30                       401 x30                 (any 429 means a limit exists)                                                                                                                                         
+Q6 leaks           POST /api/v1/auth/login                           401                     {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.2","title":"Invalid credentials ...                                                                          
+Q6 leaks           POST /api/v1/auth/login                           401                     {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.2","title":"Invalid credentials ...                                                                          
+Q6 headers         GET /api/v1/restaurants                           -                       Server PRESENT; X-Powered-By absent; X-Content-Type-Options absent; X-Frame-Options absent; Referrer-Policy absent; Content-Security-Policy absent;                    
+                                                                                             Strict-Transport-Security absent                                                                                                                                       
+Q6 CORS preflight  OPTIONS /api/v1/orders from https://evil.example  HTTP/1.1 204 No Content Allow-Origin: (none)                                                                                                                                                   
+Q6 CORS preflight  OPTIONS /api/v1/orders from http://localhost:5173 HTTP/1.1 204 No Content Allow-Origin: http://localhost:5173                                                                                                                                    
+
+
+
+```
+
+After all changes (`docs/day63-after.txt`):
+
+```
+
+Q                                            Request                                                     Status                         Body                                                                                                                        
+-                                            -------                                                     ------                         ----                                                                                                                        
+Regression                                   GET /api/v1/orders/1                                        401                                                                                                                                                        
+Regression                                   GET /api/v1/orders/1                                        403                                                                                                                                                        
+Regression                                   POST /api/v1/menu-items                                     403                                                                                                                                                        
+Ex2 role in register                         POST /api/v1/auth/register                                  400                            {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                               
+Ex3 totalEtb                                 POST /api/v1/orders                                         400                            {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                               
+Ex3 customerId                               POST /api/v1/orders                                         400                            {"type":"https://addiseats.et/errors/validation-failed","title":"One or more validation er...                               
+Ex3 Almaz posts with Dawit's phone, reads it GET /api/v1/orders/3                                        200                            {"id":3,"restaurantId":1,"menuItemId":1,"quantity":2,"totalEtb":370,"status":"Placed","pla...                               
+Ex3 ...and Dawit cannot read it              GET /api/v1/orders/3                                        403                                                                                                                                                        
+Ex4 CORS preflight                           OPTIONS POST from https://evil.example                      HTTP/1.1 204 No Content        Allow-Origin: (none)                                                                                                        
+Ex4 CORS preflight                           OPTIONS POST from http://localhost:5173                     HTTP/1.1 204 No Content        Allow-Origin: http://localhost:5173                                                                                         
+Ex4 CORS preflight                           OPTIONS PUT from http://localhost:5173                      HTTP/1.1 204 No Content        Allow-Origin: http://localhost:5173                                                                                         
+Ex5 headers                                  GET /api/v1/restaurants                                     200                            Server absent; X-Content-Type-Options: nosniff; X-Frame-Options: DENY; Referrer-Policy: no-referrer;                        
+                                                                                                                                        Content-Security-Policy: default-src 'none'                                                                                 
+Ex5 headers                                  GET /api/v1/orders/1 (a 401)                                401                            Server absent; X-Content-Type-Options: nosniff; X-Frame-Options: DENY; Referrer-Policy: no-referrer;                        
+                                                                                                                                        Content-Security-Policy: default-src 'none'                                                                                 
+Ex5 Swagger UI still works                   GET /swagger/index.html                                     200                            <!-- HTML for static distribution bundle build --> <!DOCTYPE html> <html lang="en"> <head>...                               
+Ex6 10 MB body                               POST /api/v1/orders                                         413                            {"type":"https://addiseats.et/errors/payload-too-large","title":"The request body is too l...                               
+Ex6 page size                                GET /api/v1/restaurants?limit=1000000                       400                            {"type":"https://addiseats.et/errors/invalid-paging","title":"The page or limit is out of ...                               
+Ex8 orders limit                             POST /api/v1/orders x12 as Dawit                            201 x10, 429 x2                10 per minute per user                                                                                                      
+Ex8 a different user is still served         POST /api/v1/orders                                         201                            {"id":14,"restaurantId":1,"menuItemId":1,"quantity":2,"totalEtb":370,"status":"Placed","pl...                               
+Ex8 login limit                              POST /api/v1/auth/login x30 (after 3 logins and a register) 401 x1, 429 x29                5 per minute per address, shared with register                                                                              
+Ex8 rejection                                POST /api/v1/auth/login (over the limit)                    HTTP/1.1 429 Too Many Requests Retry-After: 60 seconds                                                                                                     
+
+
+
+```
+## Security checklist
+
+| Area | Requirement | Status | Evidence |
+|---|---|---|---|
+| Identity | Framework password hasher, no user enumeration, short-lived tokens, rotating refresh | Done (Day 61) | Exercise 1, question 6 |
+| Permission | Every endpoint protected or anonymous on purpose, FallbackPolicy, resource handlers | Done (Day 62) | Exercise 1, questions 1 to 3 |
+| Input | No identity, money or permission field bound from a body; every size capped; DTOs never entities | Done | Exercises 2, 3 and 6 (the order phone now comes from the token) |
+| Transport | HTTPS redirect and HSTS outside Development; CORS naming its origins from configuration; four headers; no Server header | Done | Exercises 4 and 5 |
+| Abuse | Limits on auth and ordering, Retry-After, per-user partition where a token exists | Done | Exercise 8 |
+| Secrets | Nothing in the repository; user secrets in development; environment variable in production | Done for the current code | Exercise 7 |
+| Disclosure | No stack trace in a response, no token or personal data in a log, a trace id on every error | Done (Days 55, 58, 60, 61) | Exercise 1, question 6 |
+| Evidence | The six answers written down | Done | Exercise 1 |
+
+## Remaining risks
+
+- HSTS cannot be tested on localhost, because it is production-only by design.
+- The rate limiter keeps counts in memory per server instance. Behind a reverse proxy the client address needs forwarded-headers configuration (Module 7).
+- The retired placeholder key is still in Git history and in the Day 61 and 62 folders. It was only ever used on my machine and is dead.
+- Users and refresh tokens are in memory and are lost on restart (until Module 5).
+- A courier cannot be restricted to "assigned orders" until orders have a courier assignment (Module 5).
+- The `/api/v1/debug/*` routes exist in Development only.

@@ -342,3 +342,52 @@ POST {{authBase}}/api/v1/auth/logout
 Content-Type: application/json
 
 { "refreshToken": "{{refreshAlmaz.response.body.$.refreshToken}}" }
+
+### ===== Day 63: hostile requests (all must be refused) =====
+
+### role in register -> 400
+POST {{authBase}}/api/v1/auth/register
+Content-Type: application/json
+
+{ "fullName": "Eve", "phone": "0911555555", "password": "Passw0rd!", "role": "Restaurant" }
+
+### total in the order body -> 400
+POST {{authBase}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "menuItemId": 1, "quantity": 2, "phone": "0911000001", "isScheduled": false, "totalEtb": 1 }
+
+### customerId in the order body -> 400
+POST {{authBase}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "menuItemId": 1, "quantity": 2, "phone": "0911000001", "isScheduled": false, "customerId": 2 }
+
+### isPaid in the order body -> 400
+POST {{authBase}}/api/v1/orders
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "restaurantId": 1, "menuItemId": 1, "quantity": 2, "phone": "0911000001", "isScheduled": false, "isPaid": true }
+
+### page size of a million -> 400
+GET {{authBase}}/api/v1/restaurants?limit=1000000
+
+### courier token on a restaurant endpoint -> 403
+PATCH {{authBase}}/api/v1/orders/1/status
+Authorization: Bearer {{loginCourier.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### another customer's order -> 403
+GET {{authBase}}/api/v1/orders/1
+Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
+
+### no token -> 401
+GET {{authBase}}/api/v1/orders/1
+
+### Not in this file because a .http file cannot send them:
+### a 10 MB body (413) and more than 5 logins in a minute (429); see docs/day63-after.txt.
