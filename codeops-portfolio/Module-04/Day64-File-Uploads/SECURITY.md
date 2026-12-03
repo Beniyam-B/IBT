@@ -182,3 +182,15 @@ Ex8 rejection                                POST /api/v1/auth/login (over the l
 - Users and refresh tokens are in memory and are lost on restart (until Module 5).
 - A courier cannot be restricted to "assigned orders" until orders have a courier assignment (Module 5).
 - The `/api/v1/debug/*` routes exist in Development only.
+## Uploads (Day 64)
+
+| Risk | Defence |
+|---|---|
+| A renamed executable | Extension allow-list, declared-type check, and a check of the real first bytes. A text file and an executable-like file renamed `.jpg` are refused. |
+| Path traversal and overwriting | The stored name is a GUID plus an extension from our own allow-list. `LocalFileStorage` also refuses any resolved path outside its root. A filename of `../../x.jpg` is kept as display text only. |
+| Files served without a check | Stored outside the project and never under `wwwroot`; read only through endpoints that run the Day 62 authorization first. |
+| A private photo cached | `Cache-Control: private, no-store` on confirmations; `public` only on menu photos. |
+| Resource exhaustion | 5 MB per file, and the 2 MB body cap stays on every other endpoint. |
+| Leaking server details | Errors carry a code and a trace id, never a path or an exception message. The API never returns the stored name. |
+| Orphan files | Replacing a photo deletes the old file; a failed row write deletes the new file. |
+| Photos committed to git | The upload folder is outside the repository and `uploads/` is in `.gitignore`. |

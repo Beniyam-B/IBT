@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 63): security hardening
+# AddisEats.Api (Day 64): file uploads
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -270,3 +270,31 @@ The full review is in [SECURITY.md](SECURITY.md). What changed:
 - **Abuse:** login and register are limited to 5 per minute per address, orders to 10 per minute per user; both answer 429 `RATE_LIMITED` with `Retry-After`. Limits are configurable in `RateLimits`.
 - **Secrets:** the JWT signing key is out of the repository. Development: `dotnet user-secrets set "Jwt:SigningKey" "<value of at least 32 characters>"` in `AddisEats.Api`. Production: the `Jwt__SigningKey` environment variable. The app refuses to start without it.
 - New error codes: `PAYLOAD_TOO_LARGE` (413) and `RATE_LIMITED` (429). `docs/openapi.json` was regenerated and documents 413 and 429.
+## Day 64: file uploads
+
+Details and test results: [docs/day64-uploads.md](AddisEats.Api/docs/day64-uploads.md). Two flows, both stored through `IFileStorage` (`LocalFileStorage`, outside the project, outside git, never under `wwwroot`), both validated the same way.
+
+| Method | Path | Who | Success | Failure |
+|---|---|---|---|---|
+| POST | `/api/v1/menu-items/{id}/photo` | the verified restaurant that owns the item | 201 + `Location` | 400, 401, 403, 404, 413, 415, 500 |
+| GET | `/api/v1/menu-items/{id}/photo` | anyone; `Cache-Control: public, max-age=604800` | 200 | 404, 500 |
+| POST | `/api/v1/orders/{id}/confirmation-photo` | a courier, delivered orders only | 201 + `Location` | 400, 401, 403, 404, 409, 413, 415, 500 |
+| GET | `/api/v1/orders/{id}/confirmation-photo` | whoever may read the order; `Cache-Control: private, no-store` | 200 | 401, 403, 404, 500 |
+
+**Checks on every upload, in order:** a file is present, not empty, at most 5 MB, an allowed extension (jpg, jpeg, png, webp, case-insensitive), a declared content type that matches, and the first bytes match the format. The stream is rewound before storing. The stored name is a GUID; the client's filename is kept only as display text. Uploading again replaces the photo and deletes the old file.
+
+New error codes:
+
+| Code | Status | When |
+|---|---|---|
+| `FILE_MISSING` | 400 | no form field named `file` |
+| `FILE_EMPTY` | 400 | a zero-byte file |
+| `FILE_TOO_LARGE` | 400 | the file is over 5 MB |
+| `FILE_TYPE_NOT_ALLOWED` | 400 | the extension is not jpg, jpeg, png or webp |
+| `FILE_CONTENT_TYPE_MISMATCH` | 400 | the declared type does not match the extension |
+| `FILE_SIGNATURE_MISMATCH` | 400 | the bytes are not an image of that type |
+| `ORDER_NOT_DELIVERED` | 409 | a confirmation for an order that is not delivered |
+| `PHOTO_NOT_FOUND` | 404 | the item or order has no photo |
+| `PAYLOAD_TOO_LARGE` | 413 | the body is over the limit for that endpoint (5 MB plus form overhead on the two upload routes, 2 MB elsewhere) |
+
+Known limits: a courier is not tied to an order until Module 5, so any courier may add a confirmation to a delivered order. Photo records are in memory until the database arrives. A file whose bytes are a valid image header followed by something else would pass; re-encoding with an imaging library (Module 7) closes that.

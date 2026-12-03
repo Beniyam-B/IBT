@@ -391,3 +391,74 @@ GET {{authBase}}/api/v1/orders/1
 
 ### Not in this file because a .http file cannot send them:
 ### a 10 MB body (413) and more than 5 logins in a minute (429); see docs/day63-after.txt.
+
+### ===== Day 64: file uploads =====
+### Log in first (loginRestaurant1, loginCourier, loginAlmaz, loginDawit above). Sample files are in docs/samples.
+### big.jpg is 6 MB and is not committed. To make it: fsutil file createnew docs\samples\big.jpg 6291456
+
+### valid upload (verified restaurant that owns item 1) -> 201 with a Location header
+POST {{authBase}}/api/v1/menu-items/1/photo
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=----AddisEats
+
+------AddisEats
+Content-Disposition: form-data; name="file"; filename="doro.jpg"
+Content-Type: image/jpeg
+
+< ./docs/samples/valid.jpg
+------AddisEats--
+
+### read it back, no token needed -> 200, Cache-Control: public
+GET {{authBase}}/api/v1/menu-items/1/photo
+
+### oversized file (6 MB) -> 413 PAYLOAD_TOO_LARGE
+POST {{authBase}}/api/v1/menu-items/1/photo
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=----AddisEats
+
+------AddisEats
+Content-Disposition: form-data; name="file"; filename="big.jpg"
+Content-Type: image/jpeg
+
+< ./docs/samples/big.jpg
+------AddisEats--
+
+### disallowed extension -> 400 FILE_TYPE_NOT_ALLOWED
+POST {{authBase}}/api/v1/menu-items/1/photo
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=----AddisEats
+
+------AddisEats
+Content-Disposition: form-data; name="file"; filename="setup.exe"
+Content-Type: application/octet-stream
+
+< ./docs/samples/evil.jpg
+------AddisEats--
+
+### renamed text file -> 400 FILE_SIGNATURE_MISMATCH
+POST {{authBase}}/api/v1/menu-items/1/photo
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=----AddisEats
+
+------AddisEats
+Content-Disposition: form-data; name="file"; filename="photo.jpg"
+Content-Type: image/jpeg
+
+< ./docs/samples/fake.jpg
+------AddisEats--
+
+### renamed executable -> 400 FILE_SIGNATURE_MISMATCH
+POST {{authBase}}/api/v1/menu-items/1/photo
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: multipart/form-data; boundary=----AddisEats
+
+------AddisEats
+Content-Disposition: form-data; name="file"; filename="menu.jpg"
+Content-Type: image/jpeg
+
+< ./docs/samples/evil.jpg
+------AddisEats--
+
+### another customer's door photo -> 403 (order 1 belongs to Almaz)
+GET {{authBase}}/api/v1/orders/1/confirmation-photo
+Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
