@@ -27,3 +27,15 @@ Ex4 PNG renamed .jpg                  POST /api/v1/menu-items/1/photo (png-named
 - The renamed files pass the extension and the declared-type checks and are stopped only by the signature check (`FILE_SIGNATURE_MISMATCH`). That is why the extension and the content type are not enough.
 - The real JPEG is accepted (201). The first 12 bytes of every upload are read for the signature (a PNG needs 8, WebP 12, JPEG 3).
 
+## Exercise 5: the stream rewind
+
+The first version of `PhotoService` read the signature from the stream and then saved the same stream without `stream.Position = 0`. A real JPEG was uploaded and the stored file opened:
+
+| | Original | Stored (no rewind) |
+|---|---|---|
+| Size in bytes | 1912 | 1900 |
+| First four bytes | FF-D8-FF-E0 (a JPEG signature) | 01-01-00-60 |
+| Opening it as an image | opens | Exception calling "FromFile" with "1" argument(s): "Out of memory." |
+
+The upload returned 201, so nothing looked wrong, but the file is missing its first 12 bytes (the ones the signature check consumed), so no viewer can open it. **Fix:** rewind the stream before saving (`stream.Position = 0`). The final probe uploads the same JPEG again, downloads it, and compares file hashes with the original.
+

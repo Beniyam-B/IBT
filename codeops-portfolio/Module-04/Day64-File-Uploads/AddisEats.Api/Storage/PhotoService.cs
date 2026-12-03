@@ -34,7 +34,7 @@ public class PhotoService(IFileStorage storage, PhotoStore store)
         var read = await stream.ReadAtLeastAsync(header.AsMemory(), header.Length, throwOnEndOfStream: false, ct);
         if (!MatchesSignature(ext, header, read))
             return Fail("FILE_SIGNATURE_MISMATCH", "The file content is not a valid image of the declared type.");
-        // REWIND-PLACEHOLDER
+        stream.Position = 0;   // rewind: the signature check consumed the first 12 bytes
 
         // The stored name is ours: a GUID plus an extension taken from the allow-list, never from the client.
         var stored = $"{Guid.NewGuid():N}{(ext == ".jpeg" ? ".jpg" : ext)}";
