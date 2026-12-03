@@ -8,3 +8,22 @@ Evidence and decisions for the Day 64 exercises. Probe output is in the tables b
 - Files are stored in `%LOCALAPPDATA%\AddisEats\uploads` (override with `Storage:Root`): outside the project folder, so nothing is under `wwwroot` and `UseStaticFiles` can never serve them.
 - `uploads/` is in `.gitignore`. Even so, the folder is outside the repository.
 - `LocalFileStorage` resolves every path with `Path.GetFullPath` and refuses anything outside the root, as a second defence behind generated names.
+## Exercise 4: the signature check
+
+A text file and an executable-like file, both renamed to `.jpg` and sent with `Content-Type: image/jpeg`, and a PNG renamed `.jpg`, were uploaded to a menu item. The real JPEG was uploaded too.
+
+```
+
+Q                                     Request                                             Status Result                                                                           
+-                                     -------                                             ------ ------                                                                           
+Ex4 real JPEG                         POST /api/v1/menu-items/1/photo (valid.jpg)         201    Location=/api/v1/menu-items/1/photo; Content-Type=application/json; charset=utf-8
+Ex4 text file renamed .jpg            POST /api/v1/menu-items/1/photo (fake.jpg)          400    code=FILE_SIGNATURE_MISMATCH                                                     
+Ex4 executable-like file renamed .jpg POST /api/v1/menu-items/1/photo (evil.jpg)          400    code=FILE_SIGNATURE_MISMATCH                                                     
+Ex4 PNG renamed .jpg                  POST /api/v1/menu-items/1/photo (png-named-jpg.jpg) 400    code=FILE_SIGNATURE_MISMATCH                                                     
+
+
+```
+
+- The renamed files pass the extension and the declared-type checks and are stopped only by the signature check (`FILE_SIGNATURE_MISMATCH`). That is why the extension and the content type are not enough.
+- The real JPEG is accepted (201). The first 12 bytes of every upload are read for the signature (a PNG needs 8, WebP 12, JPEG 3).
+
