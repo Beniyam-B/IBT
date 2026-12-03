@@ -39,3 +39,12 @@ The first version of `PhotoService` read the signature from the stream and then 
 
 The upload returned 201, so nothing looked wrong, but the file is missing its first 12 bytes (the ones the signature check consumed), so no viewer can open it. **Fix:** rewind the stream before saving (`stream.Position = 0`). The final probe uploads the same JPEG again, downloads it, and compares file hashes with the original.
 
+## Exercise 7: reading photos back
+
+| Endpoint | Who | Cache-Control |
+|---|---|---|
+| `GET /api/v1/menu-items/{id}/photo` | anyone | `public, max-age=604800` (seven days) |
+| `POST /api/v1/orders/{id}/confirmation-photo` | a courier, and only for a delivered order | - |
+| `GET /api/v1/orders/{id}/confirmation-photo` | anyone who may read the order (the customer who owns it, or its restaurant), checked with the same Day 62 handlers as the order itself | `private, no-store` |
+
+The client asks by menu item or order id and never names a stored file, so there is no path to traverse. The bytes are served by our code (not by static files), which is what lets the Day 62 check run. The content type sent is the one verified from the bytes.
