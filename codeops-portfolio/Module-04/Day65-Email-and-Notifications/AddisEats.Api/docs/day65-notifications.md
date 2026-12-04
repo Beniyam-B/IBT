@@ -43,3 +43,18 @@ The HTML greeting now shows the tags as harmless text (`&lt;`, `&gt;`), and the 
 - The reference is `AE-<year>-<id padded to 4>` (for example AE-2026-0003): it can be read aloud on a phone call, and unlike the integer id it does not reveal how many orders we have taken.
 - The subject stays generic: no name, amount or area.
 
+## Exercise 6: retry, backoff and an idempotency key
+
+| Scenario | What the dispatcher did | `.eml` files in the outbox |
+|---|---|---|
+| A: the first two sends time out, the third works (order 1) | Sent, attempts 3 | 1 |
+| B: the same notification is dispatched again (duplicate event or a retry of a send that worked) | Duplicate, attempts 3 | 1 |
+| C: every attempt times out (order 2) | DeadLettered, attempts 5 (dead letters now: 1) | 1 |
+
+- **Exactly one message** comes out of A and B together. The idempotency key (`kind:order:recipient:channel`) is claimed before the first attempt, so a second dispatch finds it and does not send.
+- **Backoff:** the wait doubles after each failed attempt (1, 2, 4, 8 seconds in production; `RetryBaseSeconds` is 0.25 in Development so a test is quick). Retrying immediately would make an outage worse.
+- **Cap:** at most 5 attempts (`MaxAttempts`), then the notification is moved to the dead-letter table for a person to look at. Infinite retries hide problems.
+- **What is retried:** timeouts and unexpected errors (transient). A permanent failure (an invalid address, bad credentials) is never retried; it is dead-lettered at once.
+- **Logging:** every attempt is logged with the kind, order id and channel, and never an address or a body. The logs carry the correlation id when an event is handled for a request (Exercise 7).
+- `SendFaults` exists only to simulate timeouts in the development test endpoint.
+
