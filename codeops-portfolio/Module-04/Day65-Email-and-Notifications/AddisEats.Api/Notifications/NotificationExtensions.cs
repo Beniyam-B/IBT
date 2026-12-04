@@ -1,0 +1,12 @@
+namespace AddisEats.Api.Notifications;
+
+public static class NotificationExtensions
+{
+    public static IServiceCollection AddAddisEatsNotifications(this IServiceCollection services, IConfiguration config)
+    {
+        services.Configure<NotificationOptions>(config.GetSection(NotificationOptions.SectionName));
+        services.AddSingleton<SendFaults>();
+        services.AddScoped<IEmailSender, FileEmailSender>();   // development: files. Module 7: a real provider, this one line changes.
+        return services;
+    }
+}

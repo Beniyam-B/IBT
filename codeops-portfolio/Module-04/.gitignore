@@ -7,3 +7,7 @@ obj/
 uploads/
 **/uploads/
 **/docs/samples/big.jpg
+
+# Day 65: test emails contain names, addresses and totals
+outbox/
+**/outbox/
