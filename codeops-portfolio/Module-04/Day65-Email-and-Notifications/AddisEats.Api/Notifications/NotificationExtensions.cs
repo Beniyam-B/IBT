@@ -10,6 +10,8 @@ public static class NotificationExtensions
         services.AddSingleton<TemplateRenderer>();
         services.AddSingleton<NotificationStore>();
         services.AddScoped<INotificationChannel, EmailChannel>();   // add a channel = add one line; nothing that raises a notification changes
+        services.AddScoped<ISmsSender, FileSmsSender>();   // development: files. Module 7: a real SMS provider.
+        services.AddScoped<INotificationChannel, SmsChannel>();
         services.AddScoped<NotificationDispatcher>();
         return services;
     }

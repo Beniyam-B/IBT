@@ -58,3 +58,18 @@ The HTML greeting now shows the tags as harmless text (`&lt;`, `&gt;`), and the 
 - **Logging:** every attempt is logged with the kind, order id and channel, and never an address or a body. The logs carry the correlation id when an event is handled for a request (Exercise 7).
 - `SendFaults` exists only to simulate timeouts in the development test endpoint.
 
+## Exercise 8: the SMS body and its length
+
+The order-confirmed SMS for order 1, rendered from a template like the email:
+
+| Language | Text | Characters | Encoding | Messages billed |
+|---|---|---|---|---|
+| English | Addis Eats: order AE-2026-0001 confirmed. Addis Ababa Restaurant, 370.00 ETB. | 77 | GSM-7 | 1 |
+| Amharic | አዲስ ኢትስ: ትዕዛዝ AE-2026-0001 ተረጋግጧል። Addis Ababa Restaurant፣ 370.00 ETB። | 70 | UCS-2 | 1 |
+
+**In Amharic the limit drops from 160 to 70 characters, because Ethiopic script forces UCS-2 encoding, so the same message can cost two SMS where the English one costs one.** (The Amharic wording is an example and should be checked by a native speaker before it is used.)
+
+- The number is normalised first: `0911...`, `0711...`, `251...` and `+251...` all become `+251...`. Anything that is not an Ethiopian mobile number is a permanent failure.
+- No link, no HTML, no images, and never a token or a password: a message on a lock screen is not a private channel.
+- `FileSmsSender` writes a text file to the outbox instead of sending, and records the character count and encoding in it.
+
