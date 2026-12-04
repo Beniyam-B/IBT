@@ -1,4 +1,4 @@
-﻿using AddisEats.Api.Models;
+using AddisEats.Api.Models;
 
 namespace AddisEats.Api.Data;
 
@@ -89,7 +89,8 @@ public static class SeedData
     public static List<Order> Orders { get; } = new()
     {
         new Order { Id = 1, CustomerPhone = "0911000001", RestaurantId = 1, MenuItemId = 1,  Quantity = 2, TotalEtb = 370m, Status = OrderStatus.Delivered, PlacedOn = new DateTime(2026, 11, 17, 12, 30, 0, DateTimeKind.Utc) },
-        new Order { Id = 2, CustomerPhone = "0911000002", RestaurantId = 3, MenuItemId = 13, Quantity = 1, TotalEtb = 265m, Status = OrderStatus.Preparing, PlacedOn = new DateTime(2026, 11, 18, 9, 15, 0, DateTimeKind.Utc) }
+        new Order { Id = 2, CustomerPhone = "0911000002", RestaurantId = 3, MenuItemId = 13, Quantity = 1, TotalEtb = 265m, Status = OrderStatus.Preparing, PlacedOn = new DateTime(2026, 11, 18, 9, 15, 0, DateTimeKind.Utc) },
+        new Order { Id = 3, CustomerPhone = "0911000003", RestaurantId = 1, MenuItemId = 2, Quantity = 1, TotalEtb = 530.50m, Status = OrderStatus.Placed, PlacedOn = new DateTime(2026, 12, 1, 16, 40, 0, DateTimeKind.Utc) }
     };
 
     // Delivery fee by area, in ETB.

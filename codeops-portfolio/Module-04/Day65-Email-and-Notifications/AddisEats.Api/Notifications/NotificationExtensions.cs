@@ -7,6 +7,7 @@ public static class NotificationExtensions
         services.Configure<NotificationOptions>(config.GetSection(NotificationOptions.SectionName));
         services.AddSingleton<SendFaults>();
         services.AddScoped<IEmailSender, FileEmailSender>();   // development: files. Module 7: a real provider, this one line changes.
+        services.AddSingleton<TemplateRenderer>();
         return services;
     }
 }
