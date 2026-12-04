@@ -12,8 +12,8 @@ public class TemplateRenderer
     private static readonly string Dir = Path.Combine(AppContext.BaseDirectory, "Notifications", "Templates");
 
     public RenderedEmail RenderEmail(string name, string culture, IReadOnlyDictionary<string, string> values) => new(
-        Fill(Load(name, culture, "html"), values, v => v),   // UNSAFE: no encoding yet (exercise 4)
-        Fill(Load(name, culture, "txt"), values, v => v));   // UNSAFE: no cleaning yet (exercise 4)
+        Fill(Load(name, culture, "html"), values, v => WebUtility.HtmlEncode(v)),   // every value is encoded as it enters HTML
+        Fill(Load(name, culture, "txt"), values, v => Clean.Text(v)));   // text part: strip markup, never encode
 
     public string RenderSms(string name, string culture, IReadOnlyDictionary<string, string> values) =>
         Fill(Load(name, culture, "sms"), values, v => Clean.Text(v)).Trim();
