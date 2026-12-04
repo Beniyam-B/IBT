@@ -19,3 +19,27 @@ A customer was seeded whose stored name is `Hana <b>Tadesse</b> <script>alert(1)
 
 The script tag is inside the HTML body exactly as the customer typed it, so a mail client that renders HTML would run or display it. **Fix:** every value is HTML-encoded at the moment it is substituted into the HTML part (`WebUtility.HtmlEncode`). The stored value stays as it is, because it is correct and only unsafe in an HTML context. The plain-text part strips markup instead of encoding it, because `&lt;` looks broken to a reader. Subject lines and every address go through `Clean.Header`, which removes control characters so a newline cannot add headers.
 
+### After the fixes (exercises 4 and 5, same order 3)
+
+| Part | After |
+|---|---|
+| HTML greeting | `<p>Dear Hana &lt;b&gt;Tadesse&lt;/b&gt; &lt;script&gt;alert(1)&lt;/script&gt;,</p>` |
+| Text greeting | `Dear Hana Tadesse,` |
+| Text, order line | `Your order AE-2026-0003 from Addis Ababa Restaurant for 530.50 ETB is confirmed.` |
+| Text, time line | `Placed at 19:40, 1 December 2026.` |
+| Subject header in the .eml | `Subject: Your Addis Eats order is confirmed` |
+
+The HTML greeting now shows the tags as harmless text (`&lt;`, `&gt;`), and the text part keeps only the name. The generated .eml is a multipart/alternative message (`Content-Type: multipart/alternative; boundary="=_ae_7d68c5753c15480d9d8f476487fbc505"`).
+
+## Exercise 5: formatting for Addis Ababa
+
+| | Before | After |
+|---|---|---|
+| Total | `Your order AE-3 from Addis Ababa Restaurant for 530.50 is confirmed.` | `Your order AE-2026-0003 from Addis Ababa Restaurant for 530.50 ETB is confirmed.` |
+| Placed at | `Placed at 2026-12-01T16:40:00.0000000Z.` | `Placed at 19:40, 1 December 2026.` |
+
+- Money is a decimal all the way and is formatted once, at the edge, as `N2` with the invariant culture plus " ETB" (530.50 ETB).
+- The order is stored in UTC. Ethiopia is UTC+3 all year, so 16:40 UTC is shown as 19:40. An email that said 16:40 would simply be wrong.
+- The reference is `AE-<year>-<id padded to 4>` (for example AE-2026-0003): it can be read aloud on a phone call, and unlike the integer id it does not reveal how many orders we have taken.
+- The subject stays generic: no name, amount or area.
+

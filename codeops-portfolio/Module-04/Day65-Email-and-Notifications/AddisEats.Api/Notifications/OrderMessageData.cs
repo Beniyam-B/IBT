@@ -3,7 +3,7 @@ using AddisEats.Api.Models;
 
 namespace AddisEats.Api.Notifications;
 
-// The values a template receives. Version 1: raw values (exercise 5 formats them).
+// The values a template receives, already formatted for Addis Ababa.
 public static class OrderMessageData
 {
     public static Dictionary<string, string> Build(Order order, User customer)
@@ -12,10 +12,10 @@ public static class OrderMessageData
         return new Dictionary<string, string>
         {
             ["CustomerName"] = customer.FullName,
-            ["OrderRef"] = "AE-" + order.Id,
+            ["OrderRef"] = Formatting.Reference(order.Id, order.PlacedOn),
             ["RestaurantName"] = restaurant,
-            ["TotalEtb"] = order.TotalEtb.ToString(),
-            ["PlacedAt"] = order.PlacedOn.ToString("o")
+            ["TotalEtb"] = Formatting.Etb(order.TotalEtb),
+            ["PlacedAt"] = Formatting.When(order.PlacedOn)
         };
     }
 }
