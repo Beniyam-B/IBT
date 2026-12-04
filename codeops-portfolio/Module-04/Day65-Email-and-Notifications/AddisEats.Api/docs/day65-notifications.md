@@ -81,3 +81,26 @@ The order-confirmed SMS for order 1, rendered from a template like the email:
 - Raising an event only writes to an in-memory queue. A hosted service (`EventDispatcherService`) reads the queue and runs the handlers, each in its own try/catch, so no request waits for a message to be sent. Day 68 replaces the queue with real background jobs; `OrderService` and the handler do not change.
 - Day 66 plugs in here: the live-status hub is simply another `IEventHandler<OrderStatusChanged>`.
 
+## Capstone: the real flow, through the API
+
+Real requests against the running API, with the development senders writing to the outbox. A: one order through every status. B: a cancel sent twice. C: the provider times out three times. D: a user switches a message off.
+
+| Scenario | Result |
+|---|---|
+| A1: order placed (POST returned 201 in 0.748924 s) | OrderPlaced/email=Sent (attempts 1); OrderPlaced/sms=Sent (attempts 1); OrderPlaced/email=Sent (attempts 1) |
+| A2: files in the outbox after the order was placed | 2 email(s), 1 SMS (customer email, customer SMS, restaurant email) |
+| A3: after Preparing, OnTheWay and Delivered | OrderPlaced/email=Sent (attempts 1); OrderPlaced/sms=Sent (attempts 1); OrderPlaced/email=Sent (attempts 1); OrderAccepted/sms=Sent (attempts 1); OrderOnTheWay/sms=Sent (attempts 1); OrderDelivered/email=Sent (attempts 1) |
+| A4: files in the outbox after the whole flow | 3 email(s), 3 SMS |
+| B: cancelled twice (DELETE returned 204 then 204) | OrderPlaced/email=Sent (attempts 1); OrderPlaced/sms=Sent (attempts 1); OrderPlaced/email=Sent (attempts 1); OrderCancelled/email=Sent (attempts 1); OrderCancelled/email=Sent (attempts 1) |
+| C: three timeouts in a row (POST returned 201 in 0.003542 s) | OrderPlaced/email=Sent (attempts 4); OrderPlaced/sms=Sent (attempts 1); OrderPlaced/email=Sent (attempts 1) |
+| D: preference OrderAccepted SMS off, then the order is accepted | OrderPlaced/email=Sent (attempts 1); OrderPlaced/sms=Sent (attempts 1); OrderPlaced/email=Sent (attempts 1) |
+| D: switching off OrderPlaced | 409 NOTIFICATION_NOT_OPTIONAL |
+| D: an unknown kind | 404 NOTIFICATION_KIND_NOT_FOUND |
+
+What this shows:
+- **No request waited for a message.** In C the provider timed out three times and the order was still created in 0.003542 s; the email went out on the fourth attempt in the background.
+- **A repeated cancel notifies once.** The second DELETE is a 204 that raises nothing, so there is one cancellation email per recipient.
+- **Preferences apply only to optional messages.** With SMS switched off for "accepted", no accepted SMS was sent; order placed and order cancelled cannot be switched off (409).
+- **Subject lines used:** Subject: An order was cancelled ; Subject: New order received ; Subject: Your Addis Eats order is confirmed ; Subject: Your order was cancelled ; Subject: Your order was delivered. None contains a name, an amount or an area (checked in the test).
+- Two sample messages are committed: `docs/samples/order-confirmed-almaz.eml` (a normal confirmation) and `docs/samples/order-confirmed-hostile-name.eml` (the customer whose stored name contains HTML: the tags are encoded in the HTML part and stripped in the text part). Open them in a mail client, or in a text editor to see both parts.
+

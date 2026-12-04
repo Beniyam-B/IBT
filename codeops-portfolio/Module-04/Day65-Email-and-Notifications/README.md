@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 64): file uploads
+# AddisEats.Api (Day 65): email and notifications
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -308,7 +308,7 @@ Written before any handler. "Raised now" means the API actually raises that even
 | Order accepted (`OrderStatusChanged` to Preparing) | Yes | SMS | none | none |
 | Order rejected | No, not raised yet | Email + SMS | none | none |
 | Courier assigned | No, orders have no courier assignment until Module 5 | SMS | none | SMS |
-| Out for delivery | No, not raised yet | SMS | none | none |
+| Out for delivery (`OrderStatusChanged` to OnTheWay) | Yes | SMS | none | none |
 | Delivered (`OrderStatusChanged` to Delivered) | Yes | Email | Daily digest email (not built: it needs the Day 68 scheduler) | none |
 | Order cancelled (`OrderCancelled`) | Yes | Email | Email | SMS if assigned (never today: no assignment) |
 | Payment failed | No, there are no payments yet | Email + SMS | none | none |
@@ -318,3 +318,25 @@ Rules behind the matrix:
 - **Subject lines are generic.** No name, amount or area ever appears in a subject, because a subject shows on a lock screen.
 - **SMS is for anything time-sensitive,** because it reaches customers who never open an email client. It costs money per message, so each SMS stays short.
 - **A restaurant gets a digest, not 80 emails a day,** for delivered orders.
+### Day 65: how notifications work
+
+Details and test results: [docs/day65-notifications.md](AddisEats.Api/docs/day65-notifications.md). Two sample messages: [docs/samples/order-confirmed-almaz.eml](AddisEats.Api/docs/samples/order-confirmed-almaz.eml) and [docs/samples/order-confirmed-hostile-name.eml](AddisEats.Api/docs/samples/order-confirmed-hostile-name.eml).
+
+- **Events, not calls.** `OrderService` raises `OrderPlaced`, `OrderStatusChanged` and `OrderCancelled` and knows nothing else. `OrderNotificationHandler` (the matrix as code) decides who to tell. Raising only writes to a queue, so no request waits for a message; Day 68 swaps the queue for background jobs.
+- **Two channels** behind `INotificationChannel`: email (`IEmailSender`) and SMS (`ISmsSender`). Adding a channel is one registration line. In development both write files to `%LOCALAPPDATA%\AddisEats\outbox` (never in the repository); nothing reaches a real inbox or phone, and there are no provider credentials. When a provider is added (Module 7), its credentials go in user secrets.
+- **Templates** live in `Notifications/Templates`, one file per language, in HTML and plain text (and SMS). Every value is HTML-encoded in the HTML part and stripped in the text part. Money is shown as `530.50 ETB`, times in Addis Ababa time (UTC+3), and orders by a readable reference like `AE-2026-0003`.
+- **Reliability.** Each notification has an idempotency key (kind, order, recipient, channel), retries with exponential backoff (1, 2, 4, 8 seconds), a cap of five attempts, and then a dead-letter table. A retried or repeated send produces exactly one message.
+- **Preferences.** `GET /api/v1/notification-preferences` and `PUT /api/v1/notification-preferences/{kind}` (any signed-in user). Only `OrderAccepted`, `OrderOnTheWay` and `OrderDelivered` can be switched off. `OrderPlaced`, `OrderCancelled` and `PaymentFailed` are transactional and always sent (409 `NOTIFICATION_NOT_OPTIONAL` if you try).
+- **Subject lines are generic.** No name, amount or area appears in any subject.
+- **Development-only routes** under `/api/v1/debug/notifications` (preview, send, status, faults, reset, sms-preview) return 404 outside Development and are not in Swagger.
+
+New error codes: `NOTIFICATION_NOT_OPTIONAL` (409) and `NOTIFICATION_KIND_NOT_FOUND` (404).
+
+| Method | Path | Who | Success | Failure |
+|---|---|---|---|---|
+| GET | `/api/v1/notification-preferences` | any signed-in user | 200 | 401, 500 |
+| PUT | `/api/v1/notification-preferences/{kind}` | any signed-in user | 200 | 400, 401, 404, 409, 415, 500 |
+
+**Before real sending (Module 7):** publish SPF, DKIM and DMARC records for the sending domain; warm a new domain up gradually; handle bounces (a hard bounce means stop sending); add an unsubscribe link to anything that is not transactional; keep a real reply-to; and use a transactional email provider, not a home connection.
+
+**Not built yet, on purpose:** the restaurant's daily digest for delivered orders (it needs the Day 68 scheduler), courier notifications (there is no courier assignment until Module 5), SMS quiet hours, and Amharic email templates (the Amharic SMS template exists as an example).

@@ -194,3 +194,17 @@ Ex8 rejection                                POST /api/v1/auth/login (over the l
 | Leaking server details | Errors carry a code and a trace id, never a path or an exception message. The API never returns the stored name. |
 | Orphan files | Replacing a photo deletes the old file; a failed row write deletes the new file. |
 | Photos committed to git | The upload folder is outside the repository and `uploads/` is in `.gitignore`. |
+## Notifications (Day 65)
+
+| Risk | Defence |
+|---|---|
+| Script or markup in a customer's name reaching an HTML email | Every value is HTML-encoded as it enters the HTML part; the text part strips markup. The stored name is left unchanged. Shown with a seeded hostile name in `docs/samples/order-confirmed-hostile-name.eml`. |
+| Header injection through a subject or address | Subjects and addresses pass through `Clean.Header`, which removes control characters. |
+| Personal data on a lock screen | Subject lines are generic; names, amounts and areas appear only in the body. A test checks every subject. |
+| A customer receiving the same message twice | One idempotency key per notification, claimed before the first attempt. |
+| Retrying forever, or retrying what can never work | Five attempts with exponential backoff; permanent failures are dead-lettered immediately. |
+| Test emails in git | The outbox is outside the repository and `outbox/` is gitignored. Seed data uses example.com addresses only. |
+| Provider credentials | None exist today. A future provider's credentials go in user secrets. |
+| A slow provider slowing the API | Events are queued; no request waits for a message. |
+| Debug routes in production | The notification debug routes return 404 outside Development and are not in Swagger. |
+| Leaking details in logs | Logs carry the kind, order id and channel only; never an address, a phone number or a body. |
