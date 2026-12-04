@@ -298,3 +298,23 @@ New error codes:
 | `PAYLOAD_TOO_LARGE` | 413 | the body is over the limit for that endpoint (5 MB plus form overhead on the two upload routes, 2 MB elsewhere) |
 
 Known limits: a courier is not tied to an order until Module 5, so any courier may add a confirmation to a delivered order. Photo records are in memory until the database arrives. A file whose bytes are a valid image header followed by something else would pass; re-encoding with an imaging library (Module 7) closes that.
+## Day 65: notification matrix
+
+Written before any handler. "Raised now" means the API actually raises that event today. The other rows are kept so the matrix is complete, but nothing in the API raises them yet because the feature behind them does not exist.
+
+| Event | Raised now? | Customer | Restaurant | Courier |
+|---|---|---|---|---|
+| Order placed (`OrderPlaced`) | Yes | Email + SMS | Email | none |
+| Order accepted (`OrderStatusChanged` to Preparing) | Yes | SMS | none | none |
+| Order rejected | No, not raised yet | Email + SMS | none | none |
+| Courier assigned | No, orders have no courier assignment until Module 5 | SMS | none | SMS |
+| Out for delivery | No, not raised yet | SMS | none | none |
+| Delivered (`OrderStatusChanged` to Delivered) | Yes | Email | Daily digest email (not built: it needs the Day 68 scheduler) | none |
+| Order cancelled (`OrderCancelled`) | Yes | Email | Email | SMS if assigned (never today: no assignment) |
+| Payment failed | No, there are no payments yet | Email + SMS | none | none |
+
+Rules behind the matrix:
+- **Transactional messages are not optional:** order placed, order cancelled and payment failed are always sent. Order accepted and delivered are optional: a customer can switch email or SMS off per kind. Default to fewer messages.
+- **Subject lines are generic.** No name, amount or area ever appears in a subject, because a subject shows on a lock screen.
+- **SMS is for anything time-sensitive,** because it reaches customers who never open an email client. It costs money per message, so each SMS stays short.
+- **A restaurant gets a digest, not 80 emails a day,** for delivered orders.
