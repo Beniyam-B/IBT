@@ -1,7 +1,8 @@
-﻿using AddisEats.Api.Common;
+using AddisEats.Api.Common;
 using AddisEats.Api.Configuration;
 using AddisEats.Api.Data;
 using AddisEats.Api.DTOs;
+using AddisEats.Api.Events;
 using AddisEats.Api.Models;
 using AddisEats.Api.Services.MenuServices;
 using AddisEats.Api.Services.RestaurantServices;
@@ -29,13 +30,15 @@ public class OrderService : IOrderService
     private readonly IMenuService _menu;
     private readonly OrderOptions _options;
     private readonly ILogger<OrderService> _log;
+    private readonly IEventBus _events;
 
-    public OrderService(IRestaurantService restaurants, IMenuService menu, IOptions<OrderOptions> options, ILogger<OrderService> log)
+    public OrderService(IRestaurantService restaurants, IMenuService menu, IOptions<OrderOptions> options, ILogger<OrderService> log, IEventBus events)
     {
         _restaurants = restaurants;
         _menu = menu;
         _options = options.Value;
         _log = log;
+        _events = events;
     }
 
     public Result<Order> GetById(int id)
@@ -108,6 +111,8 @@ public class OrderService : IOrderService
             _log.LogInformation("Order {OrderId} placed at restaurant {RestaurantId} in {Area}: {Quantity} x item {MenuItemId}, total {TotalEtb} ETB",
                 order.Id, restaurant.Id, restaurant.Address, order.Quantity, item.Id, order.TotalEtb);
 
+            _events.Raise(new OrderPlaced(order.Id));   // a fact, not an instruction
+
             return Result<Order>.Ok(order);
         }
     }
@@ -133,6 +138,8 @@ public class OrderService : IOrderService
             order.Status = next;
 
             _log.LogInformation("Order {OrderId} moved from {PreviousStatus} to {Status}", order.Id, previous, next);
+
+            _events.Raise(new OrderStatusChanged(order.Id, previous.ToString(), next.ToString()));
 
             return Result<Order>.Ok(order);
         }
@@ -168,6 +175,8 @@ public class OrderService : IOrderService
             order.Status = OrderStatus.Cancelled;
 
             _log.LogInformation("Order {OrderId} cancelled (it was {PreviousStatus})", order.Id, previous);
+
+            _events.Raise(new OrderCancelled(order.Id, previous.ToString()));
 
             return Result<Order>.Ok(order);
         }

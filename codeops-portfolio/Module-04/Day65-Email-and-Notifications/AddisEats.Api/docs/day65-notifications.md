@@ -73,3 +73,11 @@ The order-confirmed SMS for order 1, rendered from a template like the email:
 - No link, no HTML, no images, and never a token or a password: a message on a lock screen is not a private channel.
 - `FileSmsSender` writes a text file to the outbox instead of sending, and records the character count and encoding in it.
 
+## Exercise 7: events instead of direct calls
+
+- `OrderService` now depends on one thing, `IEventBus`, and states facts: `OrderPlaced`, `OrderStatusChanged` (with the previous and new status) and `OrderCancelled`. Cancelling an order that is already cancelled raises nothing, so a repeated DELETE cannot notify twice.
+- **Mentions of email, SMS, notification, template or SMTP in `OrderService.cs`: 0.** (Checked with a text search when this commit was made.)
+- `OrderNotificationHandler` is the only class that knows the matrix. It listens for the three events, decides who to tell and on which channel, renders the template, and hands the message to the dispatcher from exercise 6.
+- Raising an event only writes to an in-memory queue. A hosted service (`EventDispatcherService`) reads the queue and runs the handlers, each in its own try/catch, so no request waits for a message to be sent. Day 68 replaces the queue with real background jobs; `OrderService` and the handler do not change.
+- Day 66 plugs in here: the live-status hub is simply another `IEventHandler<OrderStatusChanged>`.
+
