@@ -2,6 +2,7 @@ using System.Reflection;
 using AddisEats.Api.Auth;
 using AddisEats.Api.Storage;
 using AddisEats.Api.Notifications;
+using AddisEats.Api.Hubs;
 using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -109,6 +110,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddAddisEatsAuth(builder.Configuration);
 builder.Services.AddAddisEatsRateLimits(builder.Configuration);
 builder.Services.AddAddisEatsUploads();
+builder.Services.AddAddisEatsRealtime();   // before notifications: the live push is the fast path and runs first
 builder.Services.AddAddisEatsNotifications(builder.Configuration);
 builder.Services.AddAddisEatsAuthorization();
 
@@ -176,7 +178,8 @@ app.UseRouting();              // decides which endpoint matches, without runnin
 app.UseAuthentication();      // Day 61: who is the caller
 app.UseRateLimiter();         // Day 63: after authentication, so limits can be per user
 app.UseAuthorization();       // Day 62: may they proceed
-app.MapControllers();          // runs the endpoint: terminal, nothing after it ever executes
+app.MapControllers();
+app.MapHub<OrderHub>("/hubs/orders");   // a second front door, beside the controllers
 
 app.Run();
 
