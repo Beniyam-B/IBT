@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 65): email and notifications
+# AddisEats.Api (Day 66): real-time order status
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -345,3 +345,23 @@ New error codes: `NOTIFICATION_NOT_OPTIONAL` (409) and `NOTIFICATION_KIND_NOT_FO
 **What breaks.** A WebSocket connection belongs to one server process, and so does its group membership, which lives in that process's memory. If Almaz is connected to server A and the restaurant's `PATCH /orders/91/status` is handled by server B, server B raises the event and pushes to the group `order-91-customer`, which has no members on B, so nobody is reached. It works perfectly on a laptop and fails intermittently in production, because whether a message arrives depends on which server the customer happened to connect to. Every other part of this API scales freely because it holds nothing; a socket holds a client. (The event queue from Day 65 is also in memory, so only the server that raised an event handles it, which is the same problem from the other side.)
 
 **The fix is called a backplane.** With Redis, every server publishes its pushes to Redis and every server delivers them to its own sockets (`AddSignalR().AddStackExchangeRedis(...)`). Azure SignalR Service removes the problem by hosting the connections for you, and sticky sessions (always routing a client to the same server) also work but make deployment and failover considerably worse. Today there is one instance in one process, so no backplane is needed or added; that is a Module 7 decision.
+## Day 66: the live order hub (a public surface)
+
+Details and test output: [docs/day66-real-time.md](AddisEats.Api/docs/day66-real-time.md). A demo page and a React hook are in `AddisEats.Api/docs/live-demo/`; `tools/HubProbe` is the console client the tests use.
+
+| | |
+|---|---|
+| Endpoint | `/hubs/orders` (SignalR: WebSockets, with automatic fallback to other transports) |
+| Authentication | Required (`[Authorize]`). A browser WebSocket cannot send a header, so the access token goes in `?access_token=` and the API reads it from the query string **for `/hubs` paths only**. No token: 401, the connection is refused. |
+| Client calls the server | `Watch(orderId)`: join the live updates of one order. Authorized with the same resource handlers as `GET /api/v1/orders/{id}`: the customer who owns the order, or the restaurant it was placed with. Anyone else, and an order that does not exist, gets the same `HubException` ("Not permitted."). |
+| Server pushes to the client | `OrderStatusChanged`, to the watchers of that order |
+| Groups | `order-{id}-customer` and `order-{id}-restaurant`: one group per role, because each role sees different data |
+| Delivery | At most once, best effort. A client that is offline simply misses the message. The database is the truth; the SMS and email from Day 65 are the guaranteed path. |
+
+**Customer payload:** `{ orderId, status, changedAtUtc, sequence }`. **Restaurant payload:** the same plus `items` (for example "2 x Kitfo") and `area`. The `sequence` number lets a client discard an update that arrives out of order. Never in a payload: a token, an entity, a phone number, an address, an amount.
+
+**What a client must do:** connect with `accessTokenFactory` (a function, so a refreshed token is used on every reconnect), use automatic reconnect, **re-join its groups on reconnect** (a reconnection is a new connection with no groups), **refetch the order over HTTP after reconnecting** (anything sent while away is gone), poll and say so if the connection cannot be restored, and stop the connection when the component unmounts. `docs/live-demo/useOrderStatus.js` does all of this.
+
+**To try it:** start the API, serve the demo (`npx --yes serve -l 3000 AddisEats.Api\docs\live-demo`), open http://localhost:3000, connect as `0911000003` (the owner of order 3), then move the order forward as restaurant 1 with the requests in `AddisEats.Api.http` and watch the status change with no request. The statuses move one step at a time: Placed, Preparing, OnTheWay, Delivered.
+
+**What the second customer saw.** A second customer (`0911000002`) invoked `Watch(3)` on an order that belongs to someone else. Before the group join was authorized: `[dawit] WATCH ok`, and he received the other customer's status updates. After: `[dawit] WATCH refused: An unexpected error occurred invoking 'Watch' on the server. HubException: Not permitted.`, and he received 0 updates.

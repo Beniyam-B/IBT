@@ -208,3 +208,16 @@ Ex8 rejection                                POST /api/v1/auth/login (over the l
 | A slow provider slowing the API | Events are queued; no request waits for a message. |
 | Debug routes in production | The notification debug routes return 404 outside Development and are not in Swagger. |
 | Leaking details in logs | Logs carry the kind, order id and channel only; never an address, a phone number or a body. |
+## Real-time hub (Day 66)
+
+- **Payloads:** a hub pushes only a change (order id, new status, timestamp, sequence) as a DTO, and the restaurant's copy adds the items and the delivery area. Never an entity, a token, a phone number, an address or an amount; a test scans every pushed payload for those.
+- **Group joins:** every `Watch` is authorized with the Day 62 `OrderOp.Read` resource handlers and refused with a `HubException` that is identical for a missing order and for someone else's order, so the hub neither leaks data (BOLA over WebSockets) nor reveals which ids exist. The query-string token is read for `/hubs` paths only.
+
+| Risk | Defence |
+|---|---|
+| An unauthenticated or token-less connection | `[Authorize]` on the hub: 401 at negotiation. |
+| A token in a URL ending up in logs | Accepted from the query string for `/hubs` only; short 15-minute tokens; nothing logs the query string. |
+| One customer watching another's order | The group join is authorized against the order (before: the second customer received the updates; after: refused). |
+| Data leaking in a broadcast | One group and one DTO per role; no `Clients.All`. |
+| A reconnected client silently seeing nothing, or stale data | Re-join on reconnect and an HTTP refetch; the database stays the source of truth. |
+| Something important reaching the customer only over a socket | It does not: the SMS and email from Day 65 are the guaranteed path, the socket is the fast path. |

@@ -462,3 +462,28 @@ Content-Type: image/jpeg
 ### another customer's door photo -> 403 (order 1 belongs to Almaz)
 GET {{authBase}}/api/v1/orders/1/confirmation-photo
 Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
+
+### ===== Day 66: move order 3 forward and watch it live (docs/live-demo) =====
+### Serve the demo first: npx --yes serve -l 3000 AddisEats.Api\docs\live-demo , log in there as 0911000003.
+### Statuses move one step at a time. After a restart of the API, order 3 is back at Placed.
+
+### restaurant 1 accepts order 3
+PATCH {{authBase}}/api/v1/orders/3/status
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### restaurant 1: on the way
+PATCH {{authBase}}/api/v1/orders/3/status
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "status": "OnTheWay" }
+
+### restaurant 1: delivered
+PATCH {{authBase}}/api/v1/orders/3/status
+Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "status": "Delivered" }
