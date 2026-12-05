@@ -9,6 +9,7 @@ public static class RealtimeExtensions
     {
         services.AddSignalR();
         services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
+        services.AddScoped<IEventHandler<OrderStatusChanged>, OrderHubNotifier>();   // registered before the notification handler, so the push runs first
         return services;
     }
 }

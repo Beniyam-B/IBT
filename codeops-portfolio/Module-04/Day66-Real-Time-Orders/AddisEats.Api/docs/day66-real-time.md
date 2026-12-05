@@ -29,3 +29,15 @@ Validation is unchanged (same issuer, audience, lifetime and signing key); only 
 
 The browser origin of the demo page is allowed by the CORS policy from Day 63, which now also lists the two headers the SignalR JavaScript client sends (`X-SignalR-User-Agent`, `X-Requested-With`). Nothing logs the query string: the timing middleware writes the path only, and the framework categories are at Warning.
 
+## Exercise 3: Watch and the push
+
+- `Watch(orderId)` joins a group named for the order. `OrderHubNotifier` handles the same `OrderStatusChanged` event as the SMS channel (Day 65) and pushes to the group. `OrderService` is unchanged.
+- Three roles need different data, so there are different groups (`order-N-customer`, `order-N-restaurant`) and different DTOs. The customer receives the order id, the new status, a timestamp and a sequence number; the restaurant also receives the items and the delivery area. No entity, no phone number, no token, no money.
+- The push is registered before the notification handler, so it never waits behind an email retry.
+
+The customer who owns order 3 was watching when the restaurant moved it to Preparing (HTTP 200). What her client received, with no request:
+
+```
+[hana] EVENT {"orderId":3,"status":"Preparing","changedAtUtc":"2026-12-05T13:23:02.6978027Z","sequence":639320737826978027}
+```
+
