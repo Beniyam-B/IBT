@@ -41,3 +41,24 @@ The customer who owns order 3 was watching when the restaurant moved it to Prepa
 [hana] EVENT {"orderId":3,"status":"Preparing","changedAtUtc":"2026-12-05T13:23:02.6978027Z","sequence":639320737826978027}
 ```
 
+## Exercise 5: a customer watching someone else's order (BOLA over a socket)
+
+The second customer (Dawit) invokes `Watch(3)`, but order 3 belongs to another customer.
+
+| | Before the check | After the check |
+|---|---|---|
+| `Watch(3)` as the second customer | [dawit] WATCH ok | [dawit] WATCH refused: An unexpected error occurred invoking 'Watch' on the server. HubException: Not permitted. |
+| Events the second customer received when the restaurant moved the order | 1 (he saw the other customer's order change) | 0 |
+
+Before the check, any signed-in user could join any order's group and read its updates. The fix uses the Day 62 `OrderOp.Read` resource handlers completely unchanged, so the hub and the controller can never disagree about who may see an order. The refusal is a `HubException` (the only exception type whose message reaches the client) and is the same message whether the order does not exist or is not yours, so the hub does not reveal which ids exist.
+
+What each watcher received when the restaurant moved order 3 to Preparing (HTTP 200):
+
+| Watcher | Payload |
+|---|---|
+| The customer who owns the order | `[hana] EVENT {"orderId":3,"status":"Preparing","changedAtUtc":"2026-12-05T13:23:28.5667713Z","sequence":639320738085667713}` |
+| The restaurant that owns the order | `[yod] EVENT {"orderId":3,"status":"Preparing","changedAtUtc":"2026-12-05T13:23:28.5667713Z","sequence":639320738085667713,"items":"1 x Buna","area":"Bole"}` |
+| The second customer | nothing |
+
+No payload contains a phone number, a token, an entity field or an amount (checked in the test: 0 matches). The restaurant sees the items and the delivery area; the customer sees only the change.
+
