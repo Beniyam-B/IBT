@@ -20,6 +20,17 @@ public static class AuthExtensions
             .AddJwtBearer(o =>
             {
                 o.MapInboundClaims = false;   // keep "sub" and "role" as written
+                o.Events = new JwtBearerEvents
+                {
+                    // A browser WebSocket cannot send an Authorization header, so the hub token travels in the query string.
+                    OnMessageReceived = ctx =>
+                    {
+                        var token = ctx.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                            ctx.Token = token;   // only here: a URL is logged by proxies and servers, so a token in it is a working credential
+                        return Task.CompletedTask;
+                    }
+                };
                 o.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,            ValidIssuer = jwt.Issuer,

@@ -104,7 +104,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy(FrontendPolicy, policy =>
         policy.WithOrigins(allowedOrigins)
               .WithMethods("GET", "POST", "PATCH", "DELETE")
-              .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id")
+              .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id", "X-SignalR-User-Agent", "X-Requested-With")
               .AllowCredentials()));
 
 builder.Services.AddAddisEatsAuth(builder.Configuration);
