@@ -1,0 +1,5 @@
+Dear {{CustomerName}},
+
+Your order {{OrderRef}} from {{RestaurantName}} was delivered.
+
+Thank you for ordering with Addis Eats.

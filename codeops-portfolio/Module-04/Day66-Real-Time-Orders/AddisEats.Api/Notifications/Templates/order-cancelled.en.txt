@@ -1,0 +1,5 @@
+Dear {{CustomerName}},
+
+Your order {{OrderRef}} from {{RestaurantName}} was cancelled.
+
+If you did not ask for this, please reply to this email.

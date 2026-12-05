@@ -1,0 +1,5 @@
+Dear {{RecipientName}},
+
+Order {{OrderRef}} ({{Quantity}} x {{ItemName}}) was cancelled.
+
+Please do not prepare it.
