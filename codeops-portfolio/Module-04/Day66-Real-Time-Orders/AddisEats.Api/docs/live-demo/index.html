@@ -49,7 +49,12 @@ $("go").onclick = async () => {
 
     connection.on("OrderStatusChanged", p => { $("status").textContent = p.status; note("pushed: " + JSON.stringify(p)); });
     connection.onreconnecting(() => { $("conn").textContent = "reconnecting..."; });
-    // REJOIN-PLACEHOLDER
+    connection.onreconnected(async () => {
+      $("conn").textContent = "connected";
+      await connection.invoke("Watch", orderId);   // a reconnection is a new connection with no groups
+      note("reconnected and re-joined order " + orderId);
+      // REFETCH-CALL-PLACEHOLDER
+    });
     connection.onclose(() => { $("conn").textContent = "offline"; /* CLOSE-PLACEHOLDER */ });
 
     await connection.start();

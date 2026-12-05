@@ -21,7 +21,10 @@ export function useOrderStatus(orderId, getAccessToken) {
     // REFETCH-FN-PLACEHOLDER
     hub.on("OrderStatusChanged", p => setStatus(p.status));
     hub.onreconnecting(() => setConnection("reconnecting"));
-    // REJOIN-PLACEHOLDER
+    hub.onreconnected(async () => {
+      setConnection("connected");
+      await hub.invoke("Watch", orderId);   // a reconnection is a new connection with no groups: re-join or the socket stays silent
+    });
     hub.onclose(() => setConnection("offline"));
 
     hub
