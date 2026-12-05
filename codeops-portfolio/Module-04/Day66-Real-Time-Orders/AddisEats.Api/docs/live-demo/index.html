@@ -53,15 +53,15 @@ $("go").onclick = async () => {
       $("conn").textContent = "connected";
       await connection.invoke("Watch", orderId);   // a reconnection is a new connection with no groups
       note("reconnected and re-joined order " + orderId);
-      // REFETCH-CALL-PLACEHOLDER
+      await refetchStatus();   // anything sent while we were away is gone: fetch the current state
     });
-    connection.onclose(() => { $("conn").textContent = "offline"; /* CLOSE-PLACEHOLDER */ });
+    connection.onclose(() => { $("conn").textContent = "offline"; $("conn").textContent = "offline - checking every 15 seconds"; startPolling(); });
 
     await connection.start();
     $("conn").textContent = "connected";
     await connection.invoke("Watch", orderId);
     note("watching order " + orderId);
-    // FIRSTFETCH-PLACEHOLDER
+    await refetchStatus();
   } catch (e) {
     $("conn").textContent = "error";
     note("error: " + e.message);
@@ -71,7 +71,14 @@ $("go").onclick = async () => {
 // stop the connection when the page goes away
 window.addEventListener("beforeunload", () => { if (connection) connection.stop(); });
 
-// REFETCH-FN-PLACEHOLDER
+async function refetchStatus() {   // the database is the truth; the socket is a convenience over it
+  const r = await fetch(API + "/api/v1/orders/" + orderId, { headers: { Authorization: "Bearer " + token } });
+  if (r.ok) { const o = await r.json(); $("status").textContent = o.status; note("fetched over HTTP: " + o.status); }
+}
+function startPolling() {   // the connection could not be restored: fall back to polling, and say so
+  if (pollTimer) return;
+  pollTimer = setInterval(() => refetchStatus().catch(() => {}), 15000);
+}
 </script>
 </body>
 </html>

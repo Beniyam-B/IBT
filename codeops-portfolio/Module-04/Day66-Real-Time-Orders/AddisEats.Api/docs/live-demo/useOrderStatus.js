@@ -18,19 +18,24 @@ export function useOrderStatus(orderId, getAccessToken) {
       .withAutomaticReconnect([0, 2000, 5000, 10000])
       .build();
 
-    // REFETCH-FN-PLACEHOLDER
+    const refetch = async () => {
+      // the database is the truth; the socket is a convenience over it
+      const r = await fetch(`${API}/api/v1/orders/${orderId}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+      if (r.ok) setStatus((await r.json()).status);
+    };
     hub.on("OrderStatusChanged", p => setStatus(p.status));
     hub.onreconnecting(() => setConnection("reconnecting"));
     hub.onreconnected(async () => {
       setConnection("connected");
       await hub.invoke("Watch", orderId);   // a reconnection is a new connection with no groups: re-join or the socket stays silent
+      await refetch();                       // and fetch the current state, because anything sent while we were away is gone
     });
     hub.onclose(() => setConnection("offline"));
 
     hub
       .start()
       .then(() => { setConnection("connected"); return hub.invoke("Watch", orderId); })
-      // FIRSTFETCH-PLACEHOLDER
+      .then(() => refetch())
       .catch(() => setConnection("offline"));
 
     // stop when the component unmounts, or a page the user left keeps a socket open

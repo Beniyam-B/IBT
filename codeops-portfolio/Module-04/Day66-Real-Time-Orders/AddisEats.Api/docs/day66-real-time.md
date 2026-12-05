@@ -62,3 +62,43 @@ What each watcher received when the restaurant moved order 3 to Preparing (HTTP 
 
 No payload contains a phone number, a token, an entity field or an amount (checked in the test: 0 matches). The restaurant sees the items and the delivery area; the customer sees only the change.
 
+## Exercise 6: killing the connection
+
+Two clients watched order 3. The API process was stopped and started again, which drops every socket. Both clients reconnected on their own (automatic reconnect with waits of 0, 2, 5 and then 10 seconds). Then the restaurant moved the order to Preparing (HTTP 200).
+
+**Client A reconnects and does nothing else (what the first version of the client did):**
+
+```
+[noRejoin] WATCH ok
+[noRejoin] RECONNECTING
+[noRejoin] RECONNECTED
+```
+
+**Client B also re-joins the group when it reconnects (the fix, in `useOrderStatus.js` and the demo page):**
+
+```
+[rejoin] WATCH ok
+[rejoin] RECONNECTED
+[rejoin] WATCH ok
+[rejoin] REFETCH status=Placed
+[rejoin] EVENT {"orderId":3,"status":"Preparing","changedAtUtc":"2026-12-05T13:23:59.7758681Z","sequence":639320738397758681}
+```
+
+A received 0 updates and B received 1. A reconnection is a new connection with a new id and no group membership, so client A's socket was open and completely silent, which looks exactly like a bug in the server. Re-joining on `onreconnected` fixes it.
+
+## Exercise 7: refetch over HTTP after reconnecting
+
+A client went offline, the restaurant moved the order to OnTheWay while it was away, and then the client came back and re-joined:
+
+```
+[gap] WATCH ok
+[gap] OFFLINE
+[gap] WHILE OFFLINE the restaurant moved the order to OnTheWay (HTTP 200)
+[gap] WATCH ok
+[gap] BACK ONLINE and re-joined
+[gap] EVENTS RECEIVED after coming back: 0
+[gap] HTTP REFETCH status=OnTheWay
+```
+
+**What it would have missed without the refetch:** the change that happened while it was away. The re-join only brings future updates, the socket delivers at most once and never replays, so the client would have kept showing the old status ([gap] HTTP REFETCH status=OnTheWay is what the database says) until the next change. The hook and demo page therefore call `GET /api/v1/orders/{id}` after re-joining, and the demo page polls every 15 seconds and says so when the connection cannot be restored.
+
