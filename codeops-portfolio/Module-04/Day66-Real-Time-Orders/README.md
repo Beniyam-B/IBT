@@ -376,3 +376,14 @@ A copy of the Module 3 app is in `addis-eats-live/`. To see a status change appe
 4. Send the PATCH requests at the bottom of `AddisEats.Api/AddisEats.Api.http` (as restaurant 1) and watch the status change.
 
 See `AddisEats.Api/docs/day66-real-time.md` (exercise 4) for what changed and the limitation of this bridge.
+
+### Day 66: the Module 3 frontend, connected
+
+A copy of the Module 3 app is in `addis-eats-live/`. To see a status change appear with no request:
+
+1. Start the API: `dotnet run --launch-profile http` in `AddisEats.Api`.
+2. In `addis-eats-live`: copy `.env.local.example` to `.env.local`, run `npm install` and `npm run dev`.
+3. Sign in to the app, open `/track/<one of your orders>`, and the connection badge shows Live.
+4. Send the PATCH requests at the bottom of `AddisEats.Api/AddisEats.Api.http` (as restaurant 1) and watch the status change.
+
+See `AddisEats.Api/docs/day66-real-time.md` (exercise 4) for what changed and the limitation of this bridge.
