@@ -365,3 +365,14 @@ Details and test output: [docs/day66-real-time.md](AddisEats.Api/docs/day66-real
 **To try it:** start the API, serve the demo (`npx --yes serve -l 3000 AddisEats.Api\docs\live-demo`), open http://localhost:3000, connect as `0911000003` (the owner of order 3), then move the order forward as restaurant 1 with the requests in `AddisEats.Api.http` and watch the status change with no request. The statuses move one step at a time: Placed, Preparing, OnTheWay, Delivered.
 
 **What the second customer saw.** A second customer (`0911000002`) invoked `Watch(3)` on an order that belongs to someone else. Before the group join was authorized: `[dawit] WATCH ok`, and he received the other customer's status updates. After: `[dawit] WATCH refused: An unexpected error occurred invoking 'Watch' on the server. HubException: Not permitted.`, and he received 0 updates.
+
+### Day 66: the Module 3 frontend, connected
+
+A copy of the Module 3 app is in `addis-eats-live/`. To see a status change appear with no request:
+
+1. Start the API: `dotnet run --launch-profile http` in `AddisEats.Api`.
+2. In `addis-eats-live`: copy `.env.local.example` to `.env.local`, run `npm install` and `npm run dev`.
+3. Sign in to the app, open `/track/<one of your orders>`, and the connection badge shows Live.
+4. Send the PATCH requests at the bottom of `AddisEats.Api/AddisEats.Api.http` (as restaurant 1) and watch the status change.
+
+See `AddisEats.Api/docs/day66-real-time.md` (exercise 4) for what changed and the limitation of this bridge.

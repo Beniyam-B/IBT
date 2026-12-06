@@ -1,0 +1,16 @@
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 1.25rem; }
+.link, .off, .current, .gap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  text-align: center;
+}
+.link { border: 1px solid var(--border); background: #fff; text-decoration: none; }
+.link:hover { background: var(--bg-soft); }
+.current { background: var(--brand); color: #fff; font-weight: 700; }
+.off { color: var(--muted); opacity: 0.55; }
+.gap { color: var(--muted); }

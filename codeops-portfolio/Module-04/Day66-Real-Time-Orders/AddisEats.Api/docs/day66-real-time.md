@@ -102,3 +102,14 @@ A client went offline, the restaurant moved the order to OnTheWay while it was a
 
 **What it would have missed without the refetch:** the change that happened while it was away. The re-join only brings future updates, the socket delivers at most once and never replays, so the client would have kept showing the old status ([gap] HTTP REFETCH status=OnTheWay is what the database says) until the next change. The hook and demo page therefore call `GET /api/v1/orders/{id}` after re-joining, and the demo page polls every 15 seconds and says so when the connection cannot be restored.
 
+
+## Exercise 4: the Module 3 frontend connects to the hub
+
+A copy of the Module 3 Next.js app is in `addis-eats-live/` (the original in Module 3 is untouched). Three changes, and the rest of the app is as it was:
+
+- `src/lib/useLiveOrder.js`: a hook that connects with `accessTokenFactory`, automatic reconnect (0, 2, 5 and 10 seconds), re-joins the group when it reconnects, refetches the order over HTTP after connecting and reconnecting, ignores an update with an older sequence number, and stops the connection when the component unmounts. It maps the .NET status names to the words this app already uses (Placed to PENDING, OnTheWay to ON THE WAY, and so on).
+- `src/app/track/[id]/TrackView.jsx` and `page.js`: the page calls the hook, and when a live order id is configured the hub replaces the old server-sent-events source.
+- `src/app/api/live-token/route.js`: gives the signed-in browser a token for the .NET API. The two apps have separate users and orders, so this app logs in to the .NET API from its server with a demo account kept in `.env.local` (not committed; `.env.local.example` shows the shape). The token is cached for ten minutes because the .NET login is limited to five per minute. When this app's own login moves to the .NET API, each user logs in there directly and this route is deleted.
+
+**Limitation, stated plainly:** every signed-in user of the frontend sees the status of the one configured .NET order (`LIVE_ORDER_ID`, order 3). It demonstrates the live connection; it is not a finished integration of the two apps' orders.
+
