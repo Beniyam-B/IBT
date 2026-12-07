@@ -10,6 +10,7 @@ public abstract record DomainEvent
 public record OrderPlaced(int OrderId) : DomainEvent;
 public record OrderStatusChanged(int OrderId, string PreviousStatus, string Status) : DomainEvent;
 public record OrderCancelled(int OrderId, string PreviousStatus) : DomainEvent;
+public record ComplaintRaised(int ComplaintId) : DomainEvent;
 
 public interface IEventBus
 {

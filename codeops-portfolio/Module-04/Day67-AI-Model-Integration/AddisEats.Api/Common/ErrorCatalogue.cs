@@ -1,4 +1,4 @@
-﻿namespace AddisEats.Api.Common;
+namespace AddisEats.Api.Common;
 
 // The error catalogue from the README, in code. The code is for machines, the title for people.
 public static class ErrorCatalogue
@@ -17,6 +17,12 @@ public static class ErrorCatalogue
     public static readonly ApiError Unauthenticated      = new("UNAUTHENTICATED", 401, "A valid API key is required.");
     public static readonly ApiError UnsupportedMediaType = new("UNSUPPORTED_MEDIA_TYPE", 415, "The body must be sent as application/json.");
     public static readonly ApiError InternalError        = new("INTERNAL_ERROR", 500, "Something went wrong on our side.");
+    // Day 67: complaints and the AI provider
+    public static readonly ApiError ComplaintNotFound    = new("COMPLAINT_NOT_FOUND", 404, "The complaint was not found.");
+    public static readonly ApiError AiUnparseable        = new("AI_UNPARSEABLE", 502, "The AI provider returned a response we could not read.");
+    public static readonly ApiError AiProviderRejected   = new("AI_PROVIDER_REJECTED", 502, "The AI provider rejected the request.");
+    public static readonly ApiError AiUnavailable        = new("AI_UNAVAILABLE", 503, "The AI provider is not available right now.");
+    public static readonly ApiError AiDisabled           = new("AI_DISABLED", 503, "AI features are switched off.");
 }
 
 
