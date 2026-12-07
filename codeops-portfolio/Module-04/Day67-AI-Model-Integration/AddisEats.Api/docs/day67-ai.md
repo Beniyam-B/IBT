@@ -18,3 +18,28 @@ Evidence and decisions for the Day 67 exercises. A model is a slow, paid, non-de
 | Text of two characters | 400 |
 | A body that tries to choose the category itself | 400 (the request type has one field, the text) |
 
+## Exercise 2: the client, the timeout, the retries
+
+- `IAiClient.ClassifyComplaintAsync(text, ct)` returns `Result<Classification>` (the Day 58 `Result` and the error catalogue). It is the fourth interface of the module, after `IRestaurantService`, `IFileStorage` and `IEmailSender`.
+- `HostedAiClient` is a typed `HttpClient` from `IHttpClientFactory` with the timeout set explicitly (standin-small via localhost:5217; 3 s in development, 10 s in production, never the 100-second default). The request has `temperature` 0 and `max_tokens` 60. The key is read from `Ai:ApiKey`, which is **not** in any committed settings file (the script stops if it finds it there); set it with `dotnet user-secrets set "Ai:ApiKey" "..."`.
+- A complaint is stored and answered with 201 first; the model is called afterwards from an event handler. POST took 0.178425 s with the model in the loop, and 0.005929 s even when the provider took five seconds to answer.
+
+| Situation (the provider is the development stand-in) | Result |
+|---|---|
+| An ordinary complaint | queue=Delivery; category=Late; confidence=0.93; source=model; provider calls = 1 |
+| 500 twice, then fine | queue=Kitchen quality; category=FoodQuality; confidence=0.9; source=model; provider calls = 3 (retried with backoff, three attempts, one answer) |
+| 429 with `Retry-After: 1`, then fine | queue=Couriers; category=Courier; confidence=0.88; source=model; provider calls = 2 (waited as told) |
+| 401 (a bad key) | queue=General support; category=Other; confidence=0; source=default:AI_PROVIDER_REJECTED; provider calls = 1 (one call: retrying cannot help, so it went to the default queue) |
+| The provider answers after 5 s, the timeout is 3 s | queue=General support; category=Other; confidence=0; source=default:AI_UNAVAILABLE; provider calls = 2 (a timeout is retried once at most, because it may have been billed) |
+
+Retry rules: 429 and 5xx retry with backoff (at most three attempts in total); a timeout retries once; 401, 403 and 400 never retry. After the cap the feature degrades to the default queue instead of failing.
+
+### Exercise 4, before: four hand-made bad responses through the first, naive parser
+
+| Response | What the naive parser did |
+|---|---|
+| wrapped in a code fence | exception JsonException  |
+| prose before the JSON | exception JsonException  |
+| an invented category | exception ArgumentException  |
+| a confidence of 1.5 | ok Late 1.5 |
+
