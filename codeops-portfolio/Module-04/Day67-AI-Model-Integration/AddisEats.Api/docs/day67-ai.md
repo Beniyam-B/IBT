@@ -63,3 +63,16 @@ If unsure, use Other with low confidence.
 - **All six categories are named**, because naming them is what makes the answer usually valid. **JSON only** removes most of the parsing problem. **"If unsure, use Other"** is the escape hatch: without it a model invents a category rather than admit uncertainty.
 - The instructions are in the system message and the complaint is in the user message, wrapped in `<complaint>` tags and declared to be data. The client removes any `<complaint>` or `</complaint>` the customer typed, so the delimiter cannot be forged from inside the data. That reduces prompt injection; it does not remove it (see exercise 5).
 - No secret, no internal name and no customer detail is in the prompt, so a leaked prompt teaches an attacker nothing.
+## Exercise 4: the four validation steps
+
+1. Extract the JSON block (code fences and chatty preambles). 2. Deserialize it, and treat anything that is not JSON as unparseable. 3. An unknown category becomes `Other`. 4. A missing or absurd confidence is clamped to the range 0 to 1. Prefer falling back to failing: an invented category still routes the complaint, just not helpfully. The only failure is a reply with no usable JSON at all, which is `AI_UNPARSEABLE` (502, an upstream fault). Nothing here is new: it is the Day 58 validation pipeline pointed at a different source, returning the same `Result` into the same error catalogue.
+
+| Hand-made response | After the real validation |
+|---|---|
+| wrapped in a code fence | ok: Late 0.9 |
+| prose before the JSON | ok: Courier 0.8 |
+| an invented category | ok: Other 0.9 |
+| a confidence of 1.5 | ok: Late 1 |
+
+The first table (in exercise 2) shows the naive parser throwing on three of the four and accepting a confidence of 1.5.
+
