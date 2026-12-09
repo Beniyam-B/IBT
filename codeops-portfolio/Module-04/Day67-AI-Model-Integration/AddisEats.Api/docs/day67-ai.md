@@ -92,3 +92,39 @@ A customer wrote each of these as a complaint. The provider here is the **develo
 
 **The worst case is a misrouted complaint, never a breach.** There is no mechanism that fully separates instructions from data in a prompt (unlike a parameterised SQL query), so the damage is bounded instead: instructions stay in the system message, the user content is delimited and declared to be data, no secret is in the prompt, and the output is validated down to an enum and never rendered raw. A model must never decide permission, and here it cannot.
 
+## Exercise 6: caching by content
+
+The key is `ai:complaint:` plus the SHA-256 of the text that would be sent, so two customers who write the same words cost one call. Only a success is cached, for 24 hours.
+
+| Test | Result |
+|---|---|
+| The same complaint submitted twice | **1 provider call.** First: queue=Kitchen quality; category=FoodQuality; confidence=0.9; source=model. Second: queue=Kitchen quality; category=FoodQuality; confidence=0.9; source=cache |
+| A complaint whose call fails (three 500s) | queue=General support; category=Other; confidence=0; source=default:AI_UNAVAILABLE; provider calls = 3 |
+| The same text again, provider healthy | queue=Payments; category=Payment; confidence=0.9; source=model; provider calls = 1 (the failure was not cached: the provider was called again and answered) |
+
+## Exercise 7: the feature flag
+
+`FeatureFlaggedAiClient` is the only `IAiClient` the rest of the code sees, so one flag (`Ai:Enabled`, flipped at runtime in development) disables every AI call, and `Ai:UseFake` swaps in `FakeAiClient` (no network, a deterministic answer; Day 69 uses it). Placing an order, paying and delivery never call the client, so they do not change.
+
+| Test | Result |
+|---|---|
+| Model switched off, a complaint is submitted | POST answered 201 in 0.006062 s; queue=General support; category=Other; confidence=0; source=default:AI_DISABLED; provider calls = 0 |
+| Reading the order with the model off | 200 |
+| Fake client | queue=Couriers; category=Courier; confidence=0.88; source=fake; provider calls = 0 |
+
+The customer is told nothing: a missing classification needs no apology, and an error about an AI provider helps nobody.
+
+## Exercise 8: personal data never reaches the provider
+
+A complaint containing two phone numbers, an email, an address and a TeleBirr reference was submitted. **149 characters before redaction, 118 sent** (logged as lengths only, never the text). The stand-in provider checks what it receives with its own, independent pattern: **it saw personal data in 0 request(s)**. What would be sent:
+
+```
+My food was late. Call me on [phone] or [phone], email [email], I live at [address], [address]. TeleBirr ref [number].
+```
+
+Result: queue=Delivery; category=Late; confidence=0.93; source=model. A complaint can be classified without knowing who wrote it.
+
+## Cost
+
+Token counts are logged on every successful call, next to the correlation id, and the prompt is never logged. In this run the provider reported 410 prompt and 31 completion tokens over 6 calls. Set a monthly budget alert with a real provider, because a loop that calls a model can spend a month's budget in an hour.
+

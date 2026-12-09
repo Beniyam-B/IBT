@@ -487,3 +487,26 @@ Authorization: Bearer {{loginRestaurant1.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "status": "Delivered" }
+
+### ===== Day 67: complaints (the model runs afterwards, in the background) =====
+
+### a complaint about order 1, as the customer who placed it -> 201 straight away
+POST {{authBase}}/api/v1/orders/1/complaints
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "text": "My food arrived more than an hour late and it was cold." }
+
+### another customer's order -> 403
+POST {{authBase}}/api/v1/orders/1/complaints
+Authorization: Bearer {{loginDawit.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "text": "I am complaining about someone else's order." }
+
+### a body that tries to choose the category -> 400
+POST {{authBase}}/api/v1/orders/1/complaints
+Authorization: Bearer {{loginAlmaz.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "text": "The food was cold.", "category": "Payment" }

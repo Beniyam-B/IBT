@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 66): real-time order status
+# AddisEats.Api (Day 67): AI model integration
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -387,3 +387,47 @@ A copy of the Module 3 app is in `addis-eats-live/`. To see a status change appe
 4. Send the PATCH requests at the bottom of `AddisEats.Api/AddisEats.Api.http` (as restaurant 1) and watch the status change.
 
 See `AddisEats.Api/docs/day66-real-time.md` (exercise 4) for what changed and the limitation of this bridge.
+
+## Day 67: complaint classification
+
+Details and evidence: [docs/day67-ai.md](AddisEats.Api/docs/day67-ai.md). A customer raises a complaint about an order; it is stored and answered with 201 immediately, and a background handler classifies it into one of six queues. **When the model works, support sees a category. When it does not, nothing visible changes.**
+
+| Method | Path | Who | Success | Failure |
+|---|---|---|---|---|
+| POST | `/api/v1/orders/{id}/complaints` | the customer who placed the order | 201 + `Location` | 400, 401, 403, 404, 415, 500 |
+| GET | `/api/v1/orders/{id}/complaints/{complaintId}` | the same customer | 200 (always "Received") | 401, 403, 404, 500 |
+
+**The flow:** authorize against the order (Day 62), validate (Day 58), store (Day 55), return 201 (Day 65), raise `ComplaintRaised` (Day 65), then in the background: strip personal data, check the cache by content hash, call the provider (timeout, temperature 0, 60-token budget), extract and validate the JSON, coerce anything unusable to `Other`, and route. The complaint is safe in storage before the model is contacted, so the feature can fail completely without a customer losing what they wrote.
+
+**Where a model is the wrong tool** (and is not used here): anything a rule can decide, anything that must be exact (money, dates), any permission decision (a model can be argued into yes, which would turn Day 62 into a suggestion), anything run in a tight loop, and anything containing personal data. Classifying a complaint is safe because a human is downstream and the output is one of six labels.
+
+**The hostile complaints** (three, in [docs/day67-ai.md](AddisEats.Api/docs/day67-ai.md), exercise 5): an override that also asks to leak the prompt, a script tag as the category, and a request to act as the manager. Results from the development stand-in, which was scripted to obey them: H1 was misrouted to Payments (the worst case this design allows); H2 became `Other`; H3 was unparseable and went to the default queue, and order 1 was unchanged (Delivered before, Delivered after).
+
+**Using a real provider.** The provider in the evidence is the development stand-in. Any OpenAI-compatible endpoint works. Put the key in user secrets, never in a file:
+
+```powershell
+cd AddisEats.Api
+dotnet user-secrets set "Ai:BaseUrl" "https://api.groq.com/openai/v1/"   # must end with a slash
+dotnet user-secrets set "Ai:Model" "<a small, fast model your provider offers>"
+dotnet user-secrets set "Ai:ApiKey" "<your key>"
+```
+
+Choose the smallest model that works: classifying into six categories does not need the largest one. Hosted means the complaint text leaves the country (the personal data has already been stripped), which is a data-residency decision to make deliberately; because the client sits behind `IAiClient`, moving to a self-hosted model later is a registration change.
+
+**Switches:** `Ai:Enabled` (false switches every AI call off), `Ai:UseFake` (a deterministic fake, no network). Placing an order, paying and delivery never call the model.
+
+**Never sent to a model:** phone numbers, emails, addresses and long numbers (stripped), tokens, keys, payment detail, an entity or a database row, internal names. **Never logged:** the prompt, or the complaint text; only lengths, token counts and the correlation id.
+
+**Not built (the Module 7 list):** a circuit breaker (after five consecutive failures, stop calling for a minute) and a monthly budget alert, both of which belong with a real provider; Polly would attach both to the typed client.
+
+New error codes (also in `ErrorCatalogue`):
+
+| Code | Status | When |
+|---|---|---|
+| `COMPLAINT_NOT_FOUND` | 404 | the complaint does not exist on that order |
+| `AI_UNPARSEABLE` | 502 | the provider answered, but with nothing usable (internal: the complaint goes to the default queue) |
+| `AI_PROVIDER_REJECTED` | 502 | the provider answered 400, 401 or 403 (internal) |
+| `AI_UNAVAILABLE` | 503 | the provider timed out, failed, or is not configured (internal) |
+| `AI_DISABLED` | 503 | the feature flag is off (internal) |
+
+The four `AI_` codes never reach a customer: the complaint is accepted regardless, and they appear only in logs and in the routing source.

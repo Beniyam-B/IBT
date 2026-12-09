@@ -221,3 +221,15 @@ Ex8 rejection                                POST /api/v1/auth/login (over the l
 | Data leaking in a broadcast | One group and one DTO per role; no `Clients.All`. |
 | A reconnected client silently seeing nothing, or stale data | Re-join on reconnect and an HTTP refetch; the database stays the source of truth. |
 | Something important reaching the customer only over a socket | It does not: the SMS and email from Day 65 are the guaranteed path, the socket is the fast path. |
+## AI model integration (Day 67)
+
+| Risk | Defence |
+|---|---|
+| Prompt injection from a customer's text | No mechanism fully separates instruction from data in a prompt, so the damage is bounded instead: instructions in the system message, the complaint delimited and declared to be data, no secret in the prompt, and the output validated down to one of six labels. The worst case is a misrouted complaint (shown with three hostile complaints). |
+| Model output rendered or trusted | Never rendered, never executed, never stored unvalidated, never used for any permission decision. An unknown category becomes `Other`; a reply with no usable JSON is `AI_UNPARSEABLE`. |
+| Personal data sent to a third party | Phone numbers, emails, addresses and long numbers are stripped before the call (checked: the provider saw none). Only the complaint text is sent, never an entity or a row. |
+| A leaked key | `Ai:ApiKey` is read from user secrets and is not in any committed settings file (the build script refuses to continue if it is). The key is never in a prompt. |
+| A hung provider holding a thread | An explicit timeout (3 s in development, 10 s in production), at most three attempts, a timeout retried once, and degradation to the default queue. |
+| Runaway cost | `max_tokens` 60, temperature 0, a cache by content hash (failures never cached), token counts logged, and a feature flag that switches every AI call off. |
+| The prompt or text ending up in a log | Only lengths, token counts, the routing and the correlation id are logged. |
+| The model making a decision | It cannot: it returns one of six labels, and nothing else it says is used. Permission stays deterministic (Day 62). |
