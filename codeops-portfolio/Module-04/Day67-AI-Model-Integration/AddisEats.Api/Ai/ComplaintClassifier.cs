@@ -4,14 +4,13 @@ using Microsoft.Extensions.Options;
 
 namespace AddisEats.Api.Ai;
 
-// Version 2: caches by the hash of the text. Later exercises add the flag and the redaction.
-public class ComplaintClassifier(IAiClient client, ClassificationCache cache, IOptionsMonitor<AiOptions> options, ILogger<ComplaintClassifier> log)
+// Version 3: adds the feature flag (through the client). The redaction comes next.
+public class ComplaintClassifier(IAiClient client, ClassificationCache cache, AiFlag flag, IOptionsMonitor<AiOptions> options, ILogger<ComplaintClassifier> log)
 {
     public async Task<ClassificationOutcome> ClassifyAsync(string text, CancellationToken ct)
     {
         try
         {
-            // the same text at temperature 0 always classifies the same way, so two customers writing "food was cold" cost one call
             var key = "ai:complaint:" + Sha256Hex(text.Trim());
             if (cache.TryGet(key, out var hit) && hit is not null)
                 return new ClassificationOutcome(hit.Category, hit.Confidence, Queues.For(hit.Category), "cache", text.Length);
@@ -20,12 +19,12 @@ public class ComplaintClassifier(IAiClient client, ClassificationCache cache, IO
             if (!result.IsSuccess)
             {
                 log.LogWarning("Complaint classification failed ({Code}); using the default queue", result.Error!.Code);
-                return Default(result.Error.Code, text.Length);   // a failure is never cached
+                return Default(result.Error.Code, text.Length);
             }
 
             var c = result.Value!;
             cache.Set(key, c, TimeSpan.FromHours(options.CurrentValue.CacheHours));
-            return new ClassificationOutcome(c.Category, c.Confidence, Queues.For(c.Category), "model", text.Length);
+            return new ClassificationOutcome(c.Category, c.Confidence, Queues.For(c.Category), flag.UseFake ? "fake" : "model", text.Length);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
