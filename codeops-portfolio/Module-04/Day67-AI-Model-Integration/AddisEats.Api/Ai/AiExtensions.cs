@@ -9,6 +9,7 @@ public static class AiExtensions
         services.Configure<AiOptions>(config.GetSection(AiOptions.SectionName));
         services.AddSingleton<AiUsage>();
         services.AddSingleton<ComplaintStore>();
+        services.AddSingleton<ClassificationCache>();
         services.AddSingleton<AiStandin>();   // development stand-in only
 
         // a typed client from IHttpClientFactory, with the timeout set explicitly: the default is one hundred seconds
