@@ -14,6 +14,7 @@ public class FileEmailSender(IOptions<NotificationOptions> options, SendFaults f
     public async Task<SendResult> SendAsync(EmailMessage m, CancellationToken ct)
     {
         if (faults.TryConsume()) return SendResult.Transient("simulated timeout");
+        if (faults.LatencyMs > 0) await Task.Delay(faults.LatencyMs, ct);
         if (!Address.IsMatch(m.To ?? "")) return SendResult.Permanent("invalid address");
         if (string.IsNullOrWhiteSpace(m.HtmlBody) || string.IsNullOrWhiteSpace(m.TextBody))
             return SendResult.Permanent("both an HTML and a text body are required");

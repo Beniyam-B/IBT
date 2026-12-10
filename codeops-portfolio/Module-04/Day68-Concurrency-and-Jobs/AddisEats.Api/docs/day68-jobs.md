@@ -19,3 +19,18 @@ The app exited at startup: **True**. (If this says False the dependency check wa
 A hosted service is created once and lives for the whole process, so it is a **singleton**. `IOrderService` is **scoped**: one instance per request, disposed at the end of it. A singleton that holds a scoped service would keep one request's instance alive for the whole lifetime of the process (a stale `DbContext` in Module 5), so the container refuses at startup. (There is no `DbContext` in this project yet, so the scoped service in the example is `IOrderService`; the error and the fix are identical.)
 
 **The fix:** inject `IServiceScopeFactory`, and for each job call `CreateScope()` in a `using`, resolve what the job needs from `scope.ServiceProvider`, and let the scope dispose when the job ends. One bad job is caught and counted, so it cannot stop the worker. Jobs run with bounded concurrency (`MaxConcurrent` = 4) using `Parallel.ForEachAsync`, which suits slow I/O-bound work; `Parallel.For` would block threads.
+## Exercise 4: notifications leave the request
+
+`OrderNotificationHandler` (Day 65) and `ComplaintClassificationHandler` (Day 67) now only put a job on the bounded queue. `OrderNotificationProcessor` (the notification matrix, unchanged) runs in the worker, in its own scope. The event bus queue from Day 65 is bounded too. Every email and SMS send was made to take **one second**, like a slow provider; an order placement sends three messages (the customer's email and SMS, and the restaurant's email).
+
+| | Time |
+|---|---|
+| Before: the same notification work done inside the request (a design with no queue) | **3216 ms** |
+| After: `POST /api/v1/orders` (201 returned, the work queued) | **247 ms** |
+| Another request while the worker was sending | 10 ms |
+| The three messages finished, in the background | 3532 ms after the request began |
+
+*How "before" was measured, stated plainly:* Day 65 already put the sending behind an in-memory queue, so there is no real "before" in the history. It is simulated by awaiting the very same work inside a development-only request (`/api/v1/debug/jobs/notify-inline`). The work and the one-second provider are identical in both rows; only where it runs differs.
+
+After the run the worker had started 1 job(s), 1 succeeded and 0 failed. A job that fails is caught, counted and logged, and the worker carries on.
+

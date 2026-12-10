@@ -6,6 +6,11 @@ public class SendFaults
     private int _failNext;
     public void Set(int count) => Interlocked.Exchange(ref _failNext, count);
 
+    // Development only: makes every send take this long, like a slow provider.
+    private int _latencyMs;
+    public int LatencyMs => Volatile.Read(ref _latencyMs);
+    public void SetLatency(int ms) => Volatile.Write(ref _latencyMs, ms);
+
     public bool TryConsume()
     {
         while (true)

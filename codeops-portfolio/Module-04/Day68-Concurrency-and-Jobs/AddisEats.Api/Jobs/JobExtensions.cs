@@ -10,6 +10,7 @@ public static class JobExtensions
         services.AddSingleton<JobStats>();
         services.AddSingleton<JobQueue>();
         services.AddSingleton<IJobQueue>(sp => sp.GetRequiredService<JobQueue>());
+        services.AddScoped<AddisEats.Api.Notifications.OrderNotificationProcessor>();
         services.AddHostedService<NotificationWorker>();
         return services;
     }
