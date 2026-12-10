@@ -4,6 +4,7 @@ using AddisEats.Api.Storage;
 using AddisEats.Api.Notifications;
 using AddisEats.Api.Hubs;
 using AddisEats.Api.Ai;
+using AddisEats.Api.Jobs;
 using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -114,6 +115,7 @@ builder.Services.AddAddisEatsUploads();
 builder.Services.AddAddisEatsRealtime();   // before notifications: the live push is the fast path and runs first
 builder.Services.AddAddisEatsNotifications(builder.Configuration);
 builder.Services.AddAddisEatsAi(builder.Configuration);
+builder.Services.AddAddisEatsJobs(builder.Configuration);
 builder.Services.AddAddisEatsAuthorization();
 
 var app = builder.Build();
