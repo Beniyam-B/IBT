@@ -431,3 +431,21 @@ New error codes (also in `ErrorCatalogue`):
 | `AI_DISABLED` | 503 | the feature flag is off (internal) |
 
 The four `AI_` codes never reach a customer: the complaint is accepted regardless, and they appear only in logs and in the routing source.
+
+## Day 68: the job map
+
+Written before any code. Each job has a trigger, a latency tolerance, a loss rule and a failure rule, because those decide what kind of queue it needs. "Built" says what exists today.
+
+| Job | Trigger | Must finish | Lost if the process dies? | Safe to run twice? | If it fails | Status |
+|---|---|---|---|---|---|---|
+| Order confirmation email and SMS | an event | seconds, never inside the request | **Must not be lost.** Needs a persisted job (Module 5). Today it is in memory, so a restart loses what is queued; the idempotency key makes a re-send safe once persistence exists | Yes: key = kind, order, recipient, channel | retry with backoff, five attempts, then the dead-letter table | built |
+| Order status SMS (accepted, on the way) | an event | seconds | Tolerable: the live socket and a page reload show the status anyway | Yes (same key) | same | built |
+| Delivered and cancelled email | an event | minutes | Should not be lost | Yes (same key) | same | built |
+| Complaint classification | an event | minutes | Tolerable: the complaint is stored first, and an unclassified one waits in the default queue | Yes: same text, same answer (cached) | the AI client retries, then the default queue | built |
+| Orphaned upload sweeper | every hour | whenever | Tolerable: it runs again next hour | Yes: deleting a file that is already gone is a no-op | log it and try again next hour | built (part 2) |
+| Restaurant daily digest | 21:00 Addis Ababa time, daily | within minutes of 21:00 | Should not be lost | Yes: key = restaurant and date | one restaurant failing never stops the others | built (part 2) |
+| Retry dead-lettered notifications | every 10 minutes | whenever | Tolerable | Yes | log it | not built |
+| Expire old refresh tokens | nightly | whenever | Tolerable | Yes | log it | not built (needs a database) |
+| Cancel orders nobody accepted within 10 minutes | a timer per order | within a minute | Must not be lost | Yes | alert a person | not built (needs persisted scheduling) |
+
+**What "durable" means here, honestly.** Until Module 5 gives this project a database there is nowhere to persist a job, so the queue is an in-memory bounded channel. A restart loses whatever was queued (at most 1000 jobs, and the worker logs how many at shutdown). What makes that survivable is that every job is idempotent and every side effect is keyed, so the day jobs move into a database table and are retried at least once, nothing sends twice. Nothing is held by a request: the request raises an event, the handler only enqueues, and the worker does the slow part.
