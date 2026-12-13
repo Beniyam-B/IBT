@@ -41,7 +41,15 @@ public class LocalFileStorage : IFileStorage
     public Task DeleteAsync(string storedName, CancellationToken ct)
     {
         var path = Resolve(storedName);
-        if (File.Exists(path)) File.Delete(path);
+        if (File.Exists(path)) File.Delete(path);   // deleting a file that is already gone is a no-op: the sweeper is safe to repeat
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<StoredFile>> ListAsync(CancellationToken ct)
+    {
+        IReadOnlyList<StoredFile> files = Directory.EnumerateFiles(_root)
+            .Select(p => new StoredFile(Path.GetFileName(p), File.GetLastWriteTimeUtc(p)))
+            .ToList();
+        return Task.FromResult(files);
     }
 }

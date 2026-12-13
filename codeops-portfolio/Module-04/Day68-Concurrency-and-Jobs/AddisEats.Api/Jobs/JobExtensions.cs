@@ -11,6 +11,8 @@ public static class JobExtensions
         services.AddSingleton<JobQueue>();
         services.AddSingleton<IJobQueue>(sp => sp.GetRequiredService<JobQueue>());
         services.AddScoped<AddisEats.Api.Notifications.OrderNotificationProcessor>();
+        services.AddSingleton<OrphanedFileSweeper>();
+        services.AddHostedService(sp => sp.GetRequiredService<OrphanedFileSweeper>());
         services.AddHostedService<NotificationWorker>();
         return services;
     }

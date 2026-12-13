@@ -19,4 +19,7 @@ public class PhotoStore
         _rows.AddOrUpdate(Key(kind, id), record, (_, existing) => { old = existing; return record; });
         return old;
     }
+
+    // every file name the database knows about: anything else on disk is an orphan
+    public IReadOnlyCollection<string> StoredNames() => _rows.Values.Select(r => r.StoredName).ToList();
 }
