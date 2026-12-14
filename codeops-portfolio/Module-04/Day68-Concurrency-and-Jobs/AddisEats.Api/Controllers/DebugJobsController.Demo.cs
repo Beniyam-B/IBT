@@ -9,7 +9,7 @@ public partial class DebugJobsController
     public async Task<IActionResult> DemoToken([FromServices] IJobQueue jobs)
     {
         if (!Dev) return NotFound();
-        await jobs.EnqueueAsync(new DemoJob(HttpContext.RequestAborted), CancellationToken.None);   // BUG-V1: hands the request's token to a job that outlives it
+        await jobs.EnqueueAsync(new DemoJob(), CancellationToken.None);   // nothing from the request travels with the job
         return Accepted(new { queued = true });
     }
 }
