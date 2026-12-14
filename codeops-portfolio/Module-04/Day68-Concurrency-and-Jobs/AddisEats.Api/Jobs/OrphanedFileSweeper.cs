@@ -13,7 +13,8 @@ public class OrphanedFileSweeper(IServiceScopeFactory scopes, PhotoStore photos,
             try { await SweepAsync(stopping); }
             catch (OperationCanceledException) { break; }
             catch (Exception ex) { log.LogError(ex, "The sweep failed; trying again next time"); }   // one failure must not end the loop
-            await Task.Delay(TimeSpan.FromMinutes(options.Value.SweepEveryMinutes));   // NO-TOKEN-V1 (exercise 5 fixes this)
+            try { await Task.Delay(TimeSpan.FromMinutes(options.Value.SweepEveryMinutes), stopping); }   // the stopping token reaches every await
+            catch (OperationCanceledException) { break; }
         }
     }
 
