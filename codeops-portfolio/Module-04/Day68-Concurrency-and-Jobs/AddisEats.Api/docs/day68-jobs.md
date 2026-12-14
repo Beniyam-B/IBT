@@ -49,3 +49,28 @@ Blocking a thread on async work deadlocks under some synchronization contexts an
 | A job that carries `HttpContext.RequestAborted` | 09:52:45.416 demo job did its work | 09:52:45.424 ok demo |
 | Stopping the application (the sweeper waits an hour between sweeps) | **10206 ms**, clean: True |
 
+## Exercises 5, 6 and 8: before and after
+
+| | Before | After |
+|---|---|---|
+| Shutdown | 10206 ms | **326 ms** |
+| 50 concurrent requests on one counter | 22494323 of 50000000 (27505677 updates lost) | **150000000 of 150000000** |
+| A job that carried the request's token | 09:52:45.416 demo job did its work | 14:59:09.892 demo job did its work | 14:59:09.893 ok demo |
+| Sweeper (old orphan, fresh orphan, referenced photo) | deleted old-orphan.jpg | deleted old-orphan.jpg; a second sweep deleted 0 |
+
+### Exercise 5: the sweeper and the stopping token
+
+The sweeper wakes every hour, deletes files on disk that no photo row refers to, and keeps anything younger than an hour (it may be mid-upload). A referenced photo three hours old was kept, a three-hour-old orphan was deleted, a fresh orphan was kept, and a second sweep deleted nothing, so it is safe to repeat. A failed sweep is caught and logged so one bad run cannot end the loop, and the file names are never logged, only the count.
+
+The first version waited with `Task.Delay(hour)` and no token. A delay that ignores the token cannot be interrupted, so when the host asked it to stop it waited for the full shutdown budget (10 seconds here, set explicitly; the default is 30) and then gave up on it: **10206 ms**. Passing the stopping token to every `await` in a background loop made the same shutdown take **326 ms**. In production an unresponsive service means a deployment that hangs.
+
+### Exercise 6: the counter
+
+`_count++` is three steps: read the value, add one, write it back. Two threads can both read 41, both write 42, and one increment is lost. Fifty concurrent requests (each adding the same amount) should have produced 50000000 and produced 22494323. `Interlocked.Increment` is one atomic step, and the same fifty requests produced exactly 150000000. A `lock` would also work; `Interlocked` is cheaper for a single number.
+
+Shared mutable state in this solution, and what guards it: `AiUsage`, `JobStats`, `SendFaults` (Interlocked); `ComplaintStore`, `NotificationStore`, `UserStore`, `AiStandin` (a lock); `PreferenceStore`, `ClassificationCache`, `PhotoStore` (concurrent dictionaries). The one gap I know of is `SeedData.Orders`, a plain list that `OrderService` changes under its own private lock but that some readers (the order-access filter, the digest job) read without it; the digest job copies it with a retry, and Module 5's database removes the problem.
+
+### Exercise 8: never capture the request's token
+
+`HttpContext.RequestAborted` belongs to the request. It is cancelled when the client disconnects and when the request finishes, which is the moment the response was sent, long before a queued job starts. A job that carried it was cancelled before it did its work (09:52:45.416 demo job did its work). **A background job must never capture a request-scoped token.** It uses the token the worker gives it (the host's stopping token, cancelled only at shutdown), or its own timeout. The fixed job completed: 14:59:09.892 demo job did its work | 14:59:09.893 ok demo.
+
