@@ -34,3 +34,9 @@ A hosted service is created once and lives for the whole process, so it is a **s
 
 After the run the worker had started 1 job(s), 1 succeeded and 0 failed. A job that fails is caught, counted and logged, and the worker carries on.
 
+## Exercise 7: no blocking on async work
+
+A search of every C# file in the solution (136 files, build output excluded) for `.Result`, `.Wait(` and `.GetAwaiter().GetResult()`. The plain search matched 5 lines. All 5 were `ctx.Result` or `context.Result` in the MVC filters (Auth\OrderAccess.cs:57, Auth\OrderAccess.cs:74, Common\Filters\AuditActionFilter.cs:44, Common\Filters\ProblemShapeFilter.cs:12, Common\Filters\RejectUnknownQueryParametersFilter.cs:26), which is the `Result` property of a filter context, the action result a filter returns instead of running the action. It is not `Task<T>.Result` and blocks nothing, so I excluded those names and searched again: **0** blocking calls.
+
+Blocking a thread on async work deadlocks under some synchronization contexts and starves the thread pool under load, which is what turns one slow dependency into a whole-application outage. Every wait in this code is an `await`; the workers use `Parallel.ForEachAsync` and never `Parallel.For` for slow I/O.
+
