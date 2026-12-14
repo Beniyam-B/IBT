@@ -40,3 +40,12 @@ A search of every C# file in the solution (136 files, build output excluded) for
 
 Blocking a thread on async work deadlocks under some synchronization contexts and starves the thread pool under load, which is what turns one slow dependency into a whole-application outage. Every wait in this code is an `await`; the workers use `Parallel.ForEachAsync` and never `Parallel.For` for slow I/O.
 
+## Before the fixes: three first versions
+
+| Behaviour | What happened |
+|---|---|
+| Sweeper: an old orphan, a fresh orphan, and a referenced photo that is 3 hours old (upload returned 201) | deleted: **old-orphan.jpg**; left on disk: (the referenced photo, 3 hours old), fresh-orphan.jpg; a second sweep deleted 0 |
+| Fifty requests at once, each adding to the shared counter | expected **50000000**, got **22494323** (1 attempt(s)) |
+| A job that carries `HttpContext.RequestAborted` | 09:52:45.416 demo job did its work | 09:52:45.424 ok demo |
+| Stopping the application (the sweeper waits an hour between sweeps) | **10206 ms**, clean: True |
+
