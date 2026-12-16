@@ -14,6 +14,8 @@ public static class JobExtensions
         services.AddSingleton<OrphanedFileSweeper>();
         services.AddHostedService(sp => sp.GetRequiredService<OrphanedFileSweeper>());
         services.AddSingleton<RequestCounter>();
+        services.AddSingleton<RestaurantDigestService>();
+        services.AddHostedService(sp => sp.GetRequiredService<RestaurantDigestService>());
         services.AddHostedService<NotificationWorker>();
         return services;
     }

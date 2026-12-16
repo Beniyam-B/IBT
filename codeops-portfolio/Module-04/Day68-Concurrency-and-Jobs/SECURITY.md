@@ -233,3 +233,27 @@ Ex8 rejection                                POST /api/v1/auth/login (over the l
 | Runaway cost | `max_tokens` 60, temperature 0, a cache by content hash (failures never cached), token counts logged, and a feature flag that switches every AI call off. |
 | The prompt or text ending up in a log | Only lengths, token counts, the routing and the correlation id are logged. |
 | The model making a decision | It cannot: it returns one of six labels, and nothing else it says is used. Permission stays deterministic (Day 62). |
+## Background jobs (Day 68)
+
+| Risk | Defence |
+|---|---|
+| A flood of events exhausting memory | Both queues are bounded (1000). The job queue makes a producer wait; the event queue drops and logs rather than ever blocking a request. |
+| A single failing job stopping all the others | Each job runs in its own scope with its own try/catch; the failure is counted and logged, and the worker carries on. |
+| A job running twice (a retry, a restart, two instances) | Every job is idempotent: notifications and digests are keyed, deleting a missing file is a no-op. |
+| A hung application during a deployment | Every `await` in a background loop takes the stopping token; the shutdown budget is explicit (10 seconds) and measured. |
+| Personal data in logs from jobs | Job names carry ids only (`notify:OrderPlaced:5`); file names, addresses and message bodies are never logged. |
+| A job acting with a request's identity or cancellation | No request token is ever captured; the worker supplies its own. |
+| Lost updates on shared state | Counters use `Interlocked`; stores use a lock or a concurrent collection (the known gap is documented). |
+| Debug routes in production | The job debug routes return 404 outside Development and are not in Swagger. |
+## Background jobs (Day 68)
+
+| Risk | Defence |
+|---|---|
+| A flood of events exhausting memory | Both queues are bounded (1000). The job queue makes a producer wait; the event queue drops and logs rather than ever blocking a request. |
+| A single failing job stopping all the others | Each job runs in its own scope with its own try/catch; the failure is counted and logged, and the worker carries on. |
+| A job running twice (a retry, a restart, two instances) | Every job is idempotent: notifications and digests are keyed, deleting a missing file is a no-op. |
+| A hung application during a deployment | Every `await` in a background loop takes the stopping token; the shutdown budget is explicit (10 seconds) and measured. |
+| Personal data in logs from jobs | Job names carry ids only (`notify:OrderPlaced:5`); file names, addresses and message bodies are never logged. |
+| A job acting with a request's identity or cancellation | No request token is ever captured; the worker supplies its own. |
+| Lost updates on shared state | Counters use `Interlocked`; stores use a lock or a concurrent collection (the known gap is documented). |
+| Debug routes in production | The job debug routes return 404 outside Development and are not in Swagger. |

@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 67): AI model integration
+# AddisEats.Api (Day 68): concurrency and background jobs
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -449,3 +449,12 @@ Written before any code. Each job has a trigger, a latency tolerance, a loss rul
 | Cancel orders nobody accepted within 10 minutes | a timer per order | within a minute | Must not be lost | Yes | alert a person | not built (needs persisted scheduling) |
 
 **What "durable" means here, honestly.** Until Module 5 gives this project a database there is nowhere to persist a job, so the queue is an in-memory bounded channel. A restart loses whatever was queued (at most 1000 jobs, and the worker logs how many at shutdown). What makes that survivable is that every job is idempotent and every side effect is keyed, so the day jobs move into a database table and are retried at least once, nothing sends twice. Nothing is held by a request: the request raises an event, the handler only enqueues, and the worker does the slow part.
+### Day 68: how the background work behaves
+
+Details, numbers and the bugs found on purpose: [docs/day68-jobs.md](AddisEats.Api/docs/day68-jobs.md).
+
+- **One path for slow work.** A request raises an event; the handler only puts a job on a **bounded** queue (1000, backpressure when full); a `NotificationWorker` runs up to four jobs at once, each in its **own DI scope**, each with the host's stopping token. With a provider that takes a second per send, `POST /api/v1/orders` answered in 247 ms, where doing the same work inside the request took 3216 ms.
+- **Scheduled jobs.** `OrphanedFileSweeper` (hourly: deletes upload files nothing refers to, keeps anything younger than an hour) and `RestaurantDigestService` (21:00 Addis Ababa time, one idempotent job per restaurant and date).
+- **Shutdown.** The host waits at most 10 seconds for background work (`HostOptions.ShutdownTimeout`, set explicitly). Every loop passes the stopping token to every `await`, so stopping the app took 7167 ms, and the worker logs how many jobs were still queued when it stopped.
+- **What is lost on a restart.** The queue is in memory, so up to 1000 queued jobs are lost, and the job map says which of them matter. Idempotency keys make a retry harmless once jobs are persisted (Module 5).
+- **Development-only routes** under `/api/v1/debug/jobs` (latency, notify-inline, status, sweep-now, shutdown, counter, demo-token, digest-now, next-digest) return 404 outside Development and are not in Swagger.

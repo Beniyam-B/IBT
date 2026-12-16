@@ -23,6 +23,9 @@ public static class Formatting
     public static DateTime ToAddis(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Addis);
 
+    public static DateTime ToUtc(DateTime addisLocal) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(addisLocal, DateTimeKind.Unspecified), Addis);
+
     public static string When(DateTime utc) => ToAddis(utc).ToString("HH:mm, d MMMM yyyy", CultureInfo.InvariantCulture);
 
     // A reference a person can read over the phone. The integer id would leak how many orders we have taken.

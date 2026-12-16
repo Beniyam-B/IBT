@@ -137,10 +137,10 @@ if (app.Environment.IsDevelopment())
        .ExcludeFromDescription().AllowAnonymous();
 
     // Development only: a slow route, to see the Warning from the timing middleware.
-    app.MapGet("/api/v1/debug/slow", async (int? ms) =>
+    app.MapGet("/api/v1/debug/slow", async (int? ms, CancellationToken ct) =>
     {
         var wait = Math.Clamp(ms ?? 1500, 0, 5000);
-        await Task.Delay(wait);
+        await Task.Delay(wait, ct);
         return Results.Ok(new { waitedMs = wait });
     }).ExcludeFromDescription().AllowAnonymous();
 }

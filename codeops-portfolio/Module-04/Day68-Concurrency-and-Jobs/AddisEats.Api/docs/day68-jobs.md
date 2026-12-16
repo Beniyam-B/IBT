@@ -74,3 +74,28 @@ Shared mutable state in this solution, and what guards it: `AiUsage`, `JobStats`
 
 `HttpContext.RequestAborted` belongs to the request. It is cancelled when the client disconnects and when the request finishes, which is the moment the response was sent, long before a queued job starts. A job that carried it was cancelled before it did its work (09:52:45.416 demo job did its work). **A background job must never capture a request-scoped token.** It uses the token the worker gives it (the host's stopping token, cancelled only at shutdown), or its own timeout. The fixed job completed: 14:59:09.892 demo job did its work | 14:59:09.893 ok demo.
 
+## Capstone: the scheduled digest
+
+`RestaurantDigestService` sleeps until 21:00 in Addis Ababa, then queues one `DigestJob` per restaurant. The next run is computed from the clock each time (so a late run does not drift the schedule), and the job is keyed by restaurant and date through the notification dispatcher, so running it twice sends one email. A restaurant with nothing delivered gets nothing, because a digest of nothing is noise.
+
+| If it were this moment (UTC) | Addis Ababa time | The digest next runs at (Addis time) |
+|---|---|---|
+| 2026-12-08 12:00:00Z | 2026-12-08 15:00 | 2026-12-08 21:00 (2026-12-08 18:00:00Z) |
+| 2026-12-08 17:59:00Z | 2026-12-08 20:59 | 2026-12-08 21:00 (2026-12-08 18:00:00Z) |
+| 2026-12-08 18:00:00Z | 2026-12-08 21:00 | 2026-12-09 21:00 (2026-12-09 18:00:00Z) |
+
+An order was placed, accepted and delivered; the digest was then triggered (32 jobs queued, one per restaurant). The restaurant's owner received **1** digest email: "1 order(s) were delivered on 16 December 2026, worth 370.00 ETB in total.". Triggering it a second time left **1**, so it is safe to repeat. Jobs run: 68 succeeded, 0 failed. Final graceful shutdown: **7167 ms**.
+
+## Capstone checklist
+
+| Requirement | Result |
+|---|---|
+| Every job is in the job map, with a trigger, a deadline, a loss rule and a failure rule | Yes (README) |
+| Notifications leave the request | Yes: the response took 247 ms against 3216 ms when the work is done inside the request (a provider taking 1 s per send) |
+| Every queue is bounded | Yes: the job queue and the event queue are `CreateBounded(1000)` |
+| Scoped services reach singletons only through `IServiceScopeFactory` | Yes: one scope per job; the first attempt failed at startup and the error is recorded |
+| The stopping token reaches every `await` in a background loop | Yes: 0 `Task.Delay` calls without a token; shutdown took 7167 ms |
+| No `.Result` or `.Wait()` anywhere | Yes: 0 found in 136 files |
+| Shared mutable state is guarded | Yes, with one documented gap (`SeedData.Orders`, until the database) |
+| A request's token is never captured by a job | Yes (exercise 8) |
+
