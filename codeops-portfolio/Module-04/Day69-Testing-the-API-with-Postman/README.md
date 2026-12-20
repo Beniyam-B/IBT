@@ -1,4 +1,4 @@
-# AddisEats.Api (Day 68): concurrency and background jobs
+# AddisEats.Api (Day 69): API testing with Postman
 
 This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
 
@@ -458,3 +458,41 @@ Details, numbers and the bugs found on purpose: [docs/day68-jobs.md](AddisEats.A
 - **Shutdown.** The host waits at most 10 seconds for background work (`HostOptions.ShutdownTimeout`, set explicitly). Every loop passes the stopping token to every `await`, so stopping the app took 7167 ms, and the worker logs how many jobs were still queued when it stopped.
 - **What is lost on a restart.** The queue is in memory, so up to 1000 queued jobs are lost, and the job map says which of them matter. Idempotency keys make a retry harmless once jobs are persisted (Module 5).
 - **Development-only routes** under `/api/v1/debug/jobs` (latency, notify-inline, status, sweep-now, shutdown, counter, demo-token, digest-now, next-digest) return 404 outside Development and are not in Swagger.
+
+## Day 69 - API regression tests
+
+Run the API from `AddisEats.Api` with `dotnet watch run --launch-profile http`.
+In a second PowerShell terminal, set `TEST_PASSWORD` to the development test password and run Newman from the `AddisEats.Api` folder:
+
+```powershell
+$securePassword = Read-Host "API test password" -AsSecureString
+$env:TEST_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+newman run tests/AddisEats.postman_collection.json --environment tests/local.postman_environment.json --env-var "customerPassword=$env:TEST_PASSWORD" --working-dir . --reporters cli,htmlextra --reporter-htmlextra-export docs/api-tests.html --bail
+```
+
+The committed environment file is a template with empty secret values. Do not put real passwords or tokens in the collection or environment file. The suite creates a unique customer for each run, checks both list DTO schemas, verifies cross-account access and upload validation, tests the authentication rate limit, and cancels the order it creates.
+
+## Day 69: API regression testing with Postman
+
+The API is tested using a Postman collection executed through Newman.
+
+### Test files
+
+- Collection: `AddisEats.Api/tests/AddisEats.postman_collection.json`
+- Environment: `AddisEats.Api/tests/local.postman_environment.json`
+- HTML report: `AddisEats.Api/docs/api-tests.html`
+
+### Run the tests
+
+Open PowerShell in the AddisEats.Api directory:
+
+```powershell
+npm install -g newman newman-reporter-htmlextra
+$env:TEST_PASSWORD = "your-development-test-password"
+
+newman run tests/AddisEats.postman_collection.json --environment tests/local.postman_environment.json --env-var "customerPassword=$env:TEST_PASSWORD" --working-dir "." --reporters cli,htmlextra --reporter-htmlextra-export docs/api-tests.html
+```
+
+The test suite checks API endpoints, authentication, validation, authorization, order operations, and teardown cleanup.
+
+**Latest test result:** 19 requests passed, 31 assertions passed, 0 failures.
