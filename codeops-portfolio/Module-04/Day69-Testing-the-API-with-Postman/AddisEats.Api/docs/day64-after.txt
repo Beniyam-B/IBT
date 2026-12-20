@@ -1,0 +1,42 @@
+
+Q                                                      Request                                                      Status Result                                                                                    
+-                                                      -------                                                      ------ ------                                                                                    
+Upload: no token                                       POST /api/v1/menu-items/1/photo                              401                                                                                              
+Upload: a customer                                     POST /api/v1/menu-items/1/photo (valid.jpg)                  403                                                                                              
+Upload: unverified restaurant, its own item            POST /api/v1/menu-items/13/photo (valid.jpg)                 403                                                                                              
+Upload: verified restaurant, another restaurant's item POST /api/v1/menu-items/13/photo (valid.jpg)                 403                                                                                              
+Upload: a menu item that does not exist                POST /api/v1/menu-items/9999/photo (valid.jpg)               404    code=MENU_ITEM_NOT_FOUND                                                                  
+Validate: no file part                                 POST /api/v1/menu-items/1/photo                              400    code=FILE_MISSING                                                                         
+Validate: empty file                                   POST /api/v1/menu-items/1/photo (empty.jpg)                  400    code=FILE_EMPTY                                                                           
+Validate: 5 MB + 10 KB                                 POST /api/v1/menu-items/1/photo (big-5mb.jpg)                400    code=FILE_TOO_LARGE                                                                       
+Validate: 6 MB                                         POST /api/v1/menu-items/1/photo (big-6mb.jpg)                413    code=PAYLOAD_TOO_LARGE                                                                    
+Validate: disallowed extension (.exe)                  POST /api/v1/menu-items/1/photo (setup.exe)                  400    code=FILE_TYPE_NOT_ALLOWED                                                                
+Validate: wrong declared type                          POST /api/v1/menu-items/1/photo (valid.jpg)                  400    code=FILE_CONTENT_TYPE_MISMATCH                                                           
+Validate: text renamed .jpg                            POST /api/v1/menu-items/1/photo (fake.jpg)                   400    code=FILE_SIGNATURE_MISMATCH                                                              
+Validate: executable-like renamed .jpg                 POST /api/v1/menu-items/1/photo (evil.jpg)                   400    code=FILE_SIGNATURE_MISMATCH                                                              
+Validate: PNG renamed .jpg                             POST /api/v1/menu-items/1/photo (png-named-jpg.jpg)          400    code=FILE_SIGNATURE_MISMATCH                                                              
+Validate: not multipart                                POST /api/v1/menu-items/1/photo                              400    code=FILE_MISSING                                                                         
+Names: ../../ in the filename                          POST /api/v1/menu-items/1/photo (../../appsettings.json.jpg) 201    Location=/api/v1/menu-items/1/photo; Content-Type=application/json; charset=utf-8         
+Names: upper-case extension                            POST /api/v1/menu-items/1/photo (PHOTO.JPG)                  201    Location=/api/v1/menu-items/1/photo; Content-Type=application/json; charset=utf-8         
+Names: third upload (replacement)                      POST /api/v1/menu-items/1/photo (valid.jpg)                  201    Location=/api/v1/menu-items/1/photo; Content-Type=application/json; charset=utf-8         
+Cleanup                                                files on disk after 3 uploads to one menu item               -      1 file(s)                                                                                 
+Read: menu photo, no token                             GET /api/v1/menu-items/1/photo                               200    Cache-Control=public, max-age=604800; Content-Type=image/jpeg                             
+Read: downloaded bytes                                 hash of the download vs the original                         -      identical                                                                                 
+Read: item with no photo                               /api/v1/menu-items/2/photo                                   404    code=PHOTO_NOT_FOUND                                                                      
+Read: item that does not exist                         /api/v1/menu-items/9999/photo                                404    code=MENU_ITEM_NOT_FOUND                                                                  
+Confirm: courier, delivered order                      POST /api/v1/orders/1/confirmation-photo (valid.jpg)         201    Location=/api/v1/orders/1/confirmation-photo; Content-Type=application/json; charset=utf-8
+Confirm: courier, order not delivered                  POST /api/v1/orders/2/confirmation-photo (valid.jpg)         409    code=ORDER_NOT_DELIVERED                                                                  
+Confirm: customer uploads                              POST /api/v1/orders/1/confirmation-photo (valid.jpg)         403                                                                                              
+Confirm: courier, order that does not exist            POST /api/v1/orders/999/confirmation-photo (valid.jpg)       404    code=ORDER_NOT_FOUND                                                                      
+Confirm read: the customer who owns the order          GET /api/v1/orders/1/confirmation-photo                      200    Cache-Control=private, no-store; Content-Type=image/jpeg                                  
+Confirm read: the order's restaurant                   GET /api/v1/orders/1/confirmation-photo                      200    Cache-Control=private, no-store; Content-Type=image/jpeg                                  
+Confirm read: another customer                         GET /api/v1/orders/1/confirmation-photo                      403                                                                                              
+Confirm read: no token                                 GET /api/v1/orders/1/confirmation-photo                      401                                                                                              
+Confirm read: a courier                                GET /api/v1/orders/1/confirmation-photo                      403                                                                                              
+Confirm read: order without a photo                    /api/v1/orders/2/confirmation-photo                          404    code=PHOTO_NOT_FOUND                                                                      
+Checks                                                 upload folder under the project?                             -      no                                                                                        
+Checks                                                 wwwroot folder exists?                                       -      no                                                                                        
+Checks                                                 a server path in any response body?                          -      no                                                                                        
+Checks                                                 confirmation download identical to the original?             -      identical                                                                                 
+
+

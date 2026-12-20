@@ -1,0 +1,37 @@
+From: Addis Eats <orders@addiseats.example>
+Reply-To: support@addiseats.example
+To: almaz.bekele@example.com
+Subject: Your Addis Eats order is confirmed
+Date: Fri, 04 Dec 2026 20:39:30 GMT
+Message-ID: <16af83b690124586afca0934b954c488@addiseats.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="=_ae_57d3e80aa7224632aacaf4770d208fc2"
+
+--=_ae_57d3e80aa7224632aacaf4770d208fc2
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Dear Almaz Bekele,
+
+Your order AE-2026-0004 from Addis Ababa Restaurant for 370.00 ETB is confirmed.
+Placed at 23:39, 4 December 2026.
+
+Thank you for ordering with Addis Eats.
+--=_ae_57d3e80aa7224632aacaf4770d208fc2
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; color: #222222;">
+<table role="presentation" cellpadding="0" cellspacing="0" style="max-width: 560px;">
+<tr><td>
+<p>Dear Almaz Bekele,</p>
+<p>Your order <strong>AE-2026-0004</strong> from Addis Ababa Restaurant for <strong>370.00 ETB</strong> is confirmed.</p>
+<p>Placed at 23:39, 4 December 2026.</p>
+<p>Thank you for ordering with Addis Eats.</p>
+</td></tr>
+</table>
+</body>
+</html>
+--=_ae_57d3e80aa7224632aacaf4770d208fc2--

@@ -1,0 +1,5 @@
+Dear {{RecipientName}},
+
+{{Count}} order(s) were delivered on {{Date}}, worth {{TotalEtb}} in total.
+
+Thank you for cooking with Addis Eats.
