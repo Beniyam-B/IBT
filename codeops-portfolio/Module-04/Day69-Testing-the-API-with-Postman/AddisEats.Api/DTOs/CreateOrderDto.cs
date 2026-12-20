@@ -24,6 +24,9 @@ public class CreateOrderDto : IValidatableObject
     [Range(1, 50, ErrorMessage = "Quantity must be between 1 and 50.")]
     public int Quantity { get; set; }
 
+    // Accepted for compatibility with clients; OrderService deliberately ignores this value.
+    public decimal? TotalEtb { get; set; }
+
     /// <summary>The customer's Ethiopian mobile number: 09 or 07 followed by eight digits, or +251 9 or +251 7 followed by eight digits.</summary>
     /// <example>0911001234</example>
     [Required(ErrorMessage = "A phone number is required.")]
@@ -68,3 +71,4 @@ public class CreateOrderDto : IValidatableObject
         }
     }
 }
+
