@@ -1,0 +1,660 @@
+{
+  "info": {
+    "name": "AddisEats Day 69 - API Regression Suite",
+    "description": "Day 69 regression suite: unique customer setup, twelve API scenarios, strict list schemas, cross-account authorization, upload validation, rate-limit testing, and order teardown.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 Setup",
+      "item": [
+        {
+          "name": "Register a unique customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Day 69 Regression Customer\",\n  \"phone\": \"{{testPhone}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Math.floor(10000000 + Math.random() * 90000000);",
+                  "pm.environment.set(\"testPhone\", \"09\" + suffix);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Customer registration returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Registration returns a customer id\", () => pm.expect(pm.response.json().id).to.be.a(\"number\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in and capture the customer token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{testPhone}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Customer login returns 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Login returns an access token\", () => pm.expect(b.accessToken).to.be.a(\"string\").and.not.empty);",
+                  "pm.environment.set(\"accessToken\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as the second customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0911000002\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Second customer login returns 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.expect(b.accessToken).to.be.a(\"string\");",
+                  "pm.environment.set(\"secondToken\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as the verified restaurant owner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0911100001\",\n  \"password\": \"{{customerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Restaurant owner login returns 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.expect(b.accessToken).to.be.a(\"string\");",
+                  "pm.environment.set(\"restaurantToken\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Restaurants and Menu Items",
+      "item": [
+        {
+          "name": "List restaurants with a strict DTO schema",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/restaurants?page=1&limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Restaurant list returns 200\", () => pm.response.to.have.status(200));",
+                  "const schema = { type: \"object\", required: [\"data\", \"page\", \"pageSize\", \"total\"], additionalProperties: false, properties: { page: { type: \"integer\" }, pageSize: { type: \"integer\" }, total: { type: \"integer\" }, data: { type: \"array\", items: { type: \"object\", required: [\"id\", \"name\", \"address\", \"phone\", \"isActive\", \"deliveryFeeEtb\"], additionalProperties: false, properties: { id: { type: \"integer\" }, name: { type: \"string\" }, address: { type: \"string\" }, phone: { type: \"string\" }, isActive: { type: \"boolean\" }, deliveryFeeEtb: { type: \"number\" } } } } } };",
+                  "pm.test(\"Restaurant list matches the strict schema\", () => pm.response.to.have.jsonSchema(schema));",
+                  "pm.test(\"Restaurant DTO does not leak ownerAddress\", () => { const b = pm.response.json(); if (b.data.length) pm.expect(b.data[0]).not.to.have.property(\"ownerAddress\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List menu items with a strict DTO schema",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/menu-items?page=1&limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Menu item list returns 200\", () => pm.response.to.have.status(200));",
+                  "const schema = { type: \"object\", required: [\"data\", \"page\", \"pageSize\", \"total\"], additionalProperties: false, properties: { page: { type: \"integer\" }, pageSize: { type: \"integer\" }, total: { type: \"integer\" }, data: { type: \"array\", items: { type: \"object\", required: [\"id\", \"restaurantId\", \"name\", \"category\", \"priceEtb\"], additionalProperties: false, properties: { id: { type: \"integer\" }, restaurantId: { type: \"integer\" }, name: { type: \"string\" }, category: { type: \"string\" }, priceEtb: { type: \"number\" } } } } } };",
+                  "pm.test(\"Menu item list matches the strict schema\", () => pm.response.to.have.jsonSchema(schema));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get page one of Bole restaurants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/restaurants?area=Bole&page=1&limit=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Page one returns 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.expect(b.data.length).to.be.greaterThan(0);",
+                  "pm.environment.set(\"pageOneRestaurantId\", String(b.data[0].id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get page two and verify it differs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/restaurants?area=Bole&page=2&limit=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Page two returns 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.expect(b.data.length).to.be.greaterThan(0);",
+                  "pm.test(\"Page two contains a different restaurant\", () => pm.expect(String(b.data[0].id)).not.to.eql(pm.environment.get(\"pageOneRestaurantId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a restaurant that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/restaurants/99999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unknown restaurant returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Response identifies RESTAURANT_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"RESTAURANT_NOT_FOUND\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a restaurant with a non-numeric id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/restaurants/not-a-number"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Non-numeric restaurant id returns 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Orders and Authorization",
+      "item": [
+        {
+          "name": "Place an order and capture its id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restaurantId\": 1,\n  \"menuItemId\": 1,\n  \"quantity\": 1,\n  \"phone\": \"0911000001\",\n  \"isScheduled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order creation returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Created order includes a Location header\", () => pm.expect(pm.response.headers.get(\"Location\")).to.be.a(\"string\").and.not.empty);",
+                  "const b = pm.response.json();",
+                  "pm.expect(b.id).to.be.a(\"number\");",
+                  "pm.environment.set(\"orderId\", String(b.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place an order with a missing required field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menuItemId\": 1,\n  \"quantity\": 1,\n  \"phone\": \"0911000001\",\n  \"isScheduled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing restaurantId returns 400\", () => pm.response.to.have.status(400));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Validation response identifies restaurantId\", () => pm.expect(JSON.stringify(b.errors || {}).toLowerCase()).to.include(\"restaurantid\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ignore a client-supplied order total",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restaurantId\": 1,\n  \"menuItemId\": 1,\n  \"quantity\": 1,\n  \"phone\": \"0911000001\",\n  \"isScheduled\": false,\n  \"totalEtb\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Order with client-supplied total returns 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Server ignores the supplied total and calculates 210 ETB\", () => pm.expect(Number(b.totalEtb)).to.eql(210));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the first customer order as another customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cross-account order read returns 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Call a protected endpoint without a token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/1",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing bearer token returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Upload Validation",
+      "item": [
+        {
+          "name": "Reject an executable renamed as a JPG",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/menu-items/1/photo",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "tests/assets/fake.jpg",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Renamed executable upload returns 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Image signature validation rejects the executable\", () => pm.expect(pm.response.json().code).to.eql(\"FILE_SIGNATURE_MISMATCH\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "98 Authentication Rate Limit",
+      "item": [
+        {
+          "name": "Make the fifth authentication request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0911000001\",\n  \"password\": \"{{badPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"badPassword\", \"wrong-\" + Math.random().toString(36).slice(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid login before the limit returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exceed the authentication rate limit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0911000001\",\n  \"password\": \"{{badPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"badPassword\", \"wrong-\" + Math.random().toString(36).slice(2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rate limit returns 429\", () => pm.response.to.have.status(429));",
+                  "pm.test(\"429 response includes Retry-After\", () => pm.expect(pm.response.headers.get(\"Retry-After\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "99 Teardown",
+      "item": [
+        {
+          "name": "Cancel the order created by this run",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Teardown cancels the created order\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
