@@ -1,6 +1,8 @@
-# AddisEats.Api (Day 69): API testing with Postman
+# AddisEats.Api (Day 70): Final Project Release
 
-This README is the design for the Addis Eats API: its route table, its error catalogue and the decisions behind them. The code is brought into line with it.
+This project is the final release of my Addis Eats REST API training project. It brings together the backend development, authentication, authorization, middleware, logging, background jobs, concurrency handling, API documentation, and automated testing completed throughout the training.
+
+This README documents the API design, route table, error catalogue, implementation decisions, and final verification results. The project is a completed training project, not a production-ready deployment.
 
 ## Run it
 ```
@@ -496,3 +498,49 @@ newman run tests/AddisEats.postman_collection.json --environment tests/local.pos
 The test suite checks API endpoints, authentication, validation, authorization, order operations, and teardown cleanup.
 
 **Latest test result:** 19 requests passed, 31 assertions passed, 0 failures.
+
+---
+
+## Day 70: Final project review and verification
+
+Day 70 focused on reviewing, cleaning up, and verifying the completed AddisEats API project rather than introducing new features.
+
+### Final improvements
+
+- Updated `Microsoft.Bcl.Cryptography` to version `10.0.16` to resolve the reported vulnerable transitive package version.
+- Improved `EventDispatcherService` handler enumeration and exception handling.
+- Preserved isolated handler execution so that one failing event handler does not prevent other handlers from running.
+- Reviewed application configuration, development-only endpoints, CORS configuration, and secret management.
+- Updated the automated API test report.
+
+### Final verification results
+
+The final Postman/Newman regression run completed successfully:
+
+| Check | Result |
+|---|---:|
+| Requests executed | 19 |
+| Requests failed | 0 |
+| Test scripts passed | 19 |
+| Test scripts failed | 0 |
+| Pre-request scripts passed | 3 |
+| Assertions passed | 31 |
+| Assertions failed | 0 |
+| Total duration | 8.7 seconds |
+| Average response time | 333 ms |
+
+The teardown test also successfully cancelled the test order and received `204 No Content`.
+
+### Build and security verification
+
+- `dotnet restore` completed successfully.
+- `dotnet build` completed successfully without warnings.
+- Vulnerable package verification reported no vulnerable packages, including transitive dependencies.
+
+### Project limitations
+
+This is a completed learning project, not a production deployment. Some components remain simplified, including in-memory data and job queues, development-oriented file-based notifications, and the absence of a real payment integration.
+
+### Final status
+
+The AddisEats API training project has completed its final review, build verification, package security check, and automated API regression testing.

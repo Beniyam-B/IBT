@@ -10,13 +10,23 @@ public class EventDispatcherService(InMemoryEventBus bus, IServiceScopeFactory s
         {
             using var scope = scopes.CreateScope();
             using var logScope = log.BeginScope(new Dictionary<string, object?> { ["CorrelationId"] = e.CorrelationId });
+
             var handlerType = typeof(IEventHandler<>).MakeGenericType(e.GetType());
 
-            foreach (dynamic handler in scope.ServiceProvider.GetServices(handlerType))
+            foreach (var handler in scope.ServiceProvider.GetServices(handlerType).OfType<object>())
             {
-                try { await handler.HandleAsync((dynamic)e, stoppingToken); }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
-                catch (Exception ex) { log.LogError(ex, "A handler for {EventType} failed", e.GetType().Name); }
+                try
+                {
+                    await ((dynamic)handler).HandleAsync((dynamic)e, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    log.LogError(ex, "A handler for {EventType} failed", e.GetType().Name);
+                }
             }
         }
     }
