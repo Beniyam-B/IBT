@@ -1,0 +1,11 @@
+{
+  "customerPhone": "0911234567",
+  "area": "Adama",
+  "items": [
+    {
+      "sku": "doro-wat",
+      "qty": 0,
+      "unitSantim": 32000
+    }
+  ]
+}

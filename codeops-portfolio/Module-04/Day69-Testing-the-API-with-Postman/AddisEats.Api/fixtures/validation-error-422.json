@@ -1,0 +1,25 @@
+{
+  "type": "https://addiseats.example/errors/validation",
+  "title": "Request validation failed",
+  "status": 422,
+  "code": "VALIDATION_ERROR",
+  "traceId": "example-trace-422",
+  "message": "Three fields failed validation.",
+  "fieldErrors": [
+    {
+      "pointer": "/customerPhone",
+      "rule": "pattern",
+      "message": "Phone must use the canonical +251 format."
+    },
+    {
+      "pointer": "/area",
+      "rule": "enum",
+      "message": "Area must be one of the supported delivery areas."
+    },
+    {
+      "pointer": "/items/0/qty",
+      "rule": "minimum",
+      "message": "Quantity must be at least 1."
+    }
+  ]
+}

@@ -544,3 +544,17 @@ This is a completed learning project, not a production deployment. Some componen
 ### Final status
 
 The AddisEats API training project has completed its final review, build verification, package security check, and automated API regression testing.
+## Day 76 - Data Contract
+
+The API data contract and its supporting files are maintained with this Module 4 API project.
+
+- [API Data Contract](AddisEats.Api/docs/api-standard.md)
+- [Create-order JSON Schema](AddisEats.Api/schemas/order.schema.json)
+- [Valid order fixture](AddisEats.Api/fixtures/order.json)
+- [Rejected order fixture with three validation errors](AddisEats.Api/fixtures/rejected-order.json)
+- [HTTP 422 validation response](AddisEats.Api/fixtures/validation-error-422.json)
+- [Menu item in JSON](AddisEats.Api/fixtures/menu-item.json)
+- [Menu item in XML](AddisEats.Api/fixtures/menu-item.xml)
+- [Menu item in CSV](AddisEats.Api/fixtures/menu-item.csv)
+
+The contract defines canonical data representations, schema validation rules, validation error structure and equivalent menu-item representations across JSON, XML and CSV.

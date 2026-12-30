@@ -21,3 +21,11 @@ Status: Completed - pending full Module 5 review.
 - fixtures/menu.json
 
 All answers are initial completed solutions. They will be reviewed and tested in the final Module 5 review.
+
+## Final Module 4 Data Contract location
+
+The course-required Data Contract and supporting schema and fixtures are also maintained in the AddisEats API project:
+
+`Module-04/Day69-Testing-the-API-with-Postman/AddisEats.Api/`
+
+See that project's README for links to the complete deliverables.
