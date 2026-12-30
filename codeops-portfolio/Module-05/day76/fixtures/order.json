@@ -1,0 +1,22 @@
+{
+  "customerPhone": "+251911234567",
+  "area": "Bole",
+  "note": null,
+  "items": [
+    {
+      "sku": "doro-wat",
+      "qty": 2,
+      "unitSantim": 32000
+    },
+    {
+      "sku": "tibs-special",
+      "qty": 1,
+      "unitSantim": 28500
+    }
+  ],
+  "deliveryWindow": {
+    "startsAt": "2026-03-14T09:00:00Z",
+    "endsAt": "2026-03-14T10:00:00Z",
+    "instructions": "Call when arriving."
+  }
+}
