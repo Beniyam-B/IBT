@@ -1,0 +1,91 @@
+﻿erDiagram
+    CUSTOMERS ||--o{ ORDERS : places
+    RESTAURANTS ||--o{ ORDERS : receives
+    RESTAURANTS ||--o{ MENU_ITEMS : offers
+    ORDERS ||--|{ ORDER_ITEMS : contains
+    MENU_ITEMS ||--o{ ORDER_ITEMS : appears_in
+    ORDERS ||--o| PAYMENTS : has
+    ORDERS ||--o{ COURIER_ASSIGNMENTS : has_history
+    COURIERS ||--o{ COURIER_ASSIGNMENTS : receives
+    RESTAURANTS ||--o{ RESTAURANT_PROMOTIONS : participates
+    PROMOTIONS ||--o{ RESTAURANT_PROMOTIONS : includes
+
+    CUSTOMERS {
+        uuid id PK
+        string name
+        string phone UK
+        string area
+    }
+
+    RESTAURANTS {
+        uuid id PK
+        string name
+        string phone
+        string licence_no UK
+    }
+
+    MENU_ITEMS {
+        uuid id PK
+        string sku UK
+        uuid restaurant_id FK
+        string name
+        bigint unit_santim
+        boolean is_available
+    }
+
+    ORDERS {
+        uuid id PK
+        uuid customer_id FK
+        uuid restaurant_id FK
+        datetime placed_at
+        string status
+        bigint total_santim
+        string currency
+    }
+
+    ORDER_ITEMS {
+        uuid order_id PK, FK
+        string sku PK, FK
+        integer qty
+        bigint unit_santim
+    }
+
+    PAYMENTS {
+        uuid id PK
+        uuid order_id FK, UK
+        string telebirr_ref UK
+        bigint amount_santim
+        string currency
+        string status
+        datetime paid_at
+    }
+
+    COURIERS {
+        uuid id PK
+        string name
+        string phone UK
+        boolean is_active
+    }
+
+    COURIER_ASSIGNMENTS {
+        uuid order_id PK, FK
+        uuid courier_id PK, FK
+        datetime assigned_at PK
+        datetime unassigned_at
+        string assignment_status
+    }
+
+    PROMOTIONS {
+        uuid id PK
+        string name
+        datetime starts_at
+        datetime ends_at
+        string status
+    }
+
+    RESTAURANT_PROMOTIONS {
+        uuid restaurant_id PK, FK
+        uuid promotion_id PK, FK
+        datetime joined_at
+        string participation_status
+    }
